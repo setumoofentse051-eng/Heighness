@@ -1733,23 +1733,25 @@ const MG=(()=>{
   csvStock:()=>(D.stock||[]).map(s=>[s.no,s.product,s.category,s.unit,Q(s.qty_added),Q(s.qty_left),(+s.price).toFixed(2),(s.qty_left*s.price).toFixed(2),s.supplier||'',s.batch||'',fdd(s.created_at),s.active?'Yes':'No'])
  };
 
- /* ---------- barcode labels ---------- */
+ /* ---------- stock labels (square code) ---------- */
  const font=async()=>{try{await Promise.all([document.fonts.load('700 30px Cinzel'),document.fonts.load('700 34px "Cormorant Garamond"')])}catch(e){}};
  const scanUrl=no=>{try{return new URL('scan.html#'+no,location.href).href}catch(e){return no}};
  async function labelCanvas(s){await font();const W=708,H=354,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
   x.fillStyle='#fff';x.fillRect(0,0,W,H);x.strokeStyle='#c9953c';x.lineWidth=6;x.strokeRect(5,5,W-10,H-10);
-  const lg=typeof HH_CARD_LOGO!='undefined'?await hhImg(HH_CARD_LOGO):null;if(lg)x.drawImage(lg,20,16,108,108);
-  x.fillStyle='#0f3d2a';x.textBaseline='alphabetic';x.font='700 28px Cinzel,Georgia,serif';x.fillText('YOUR HEIGHNESS',142,50);
-  let fs=38;const nm=String(s.product);do{x.font='700 '+fs+'px "Cormorant Garamond",Georgia,serif';fs-=2}while(x.measureText(nm).width>W-160&&fs>20);x.fillStyle='#12281d';x.fillText(nm,142,92);
-  x.font='500 21px Georgia,serif';x.fillStyle='#555';x.fillText([s.category,M(s.price)+' / '+(s.unit||'each').replace(/s$/,'')].filter(Boolean).join(' · ').slice(0,48),142,124);
-  /* barcode for a USB scanner (left) and a square code for a phone camera (right) */
-  const mw=3,bw=hhC128(s.no).split('').reduce((a,d)=>a+ +d,0)*mw,bx=Math.round(250-bw/2);hhBars(x,s.no,bx,146,mw,128,'#000');
-  x.fillStyle='#0f3d2a';x.textAlign='center';x.font='700 28px ui-monospace,Menlo,Consolas,monospace';x.fillText(s.no.split('').join(' '),250,308);
-  x.font='500 14px Cinzel,Georgia,serif';x.fillStyle='#8a6420';x.fillText('BARCODE: USB SCANNER',250,336);
-  if(typeof QRCodeLib!='undefined'){const q=new QRCodeLib(0,1);q.addData(scanUrl(s.no));q.make();const n=q.getModuleCount(),m=Math.floor(180/n),sz=m*n,ox=Math.round(604-sz/2),oy=Math.round(222-sz/2);
-   x.fillStyle='#0f3d2a';for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))x.fillRect(ox+c*m,oy+r*m,m,m);
-   x.font='500 14px Cinzel,Georgia,serif';x.fillStyle='#8a6420';x.fillText('SQUARE: PHONE CAMERA',604,336)}
-  x.textAlign='left';return cv}
+  const lg=typeof HH_CARD_LOGO!='undefined'?await hhImg(HH_CARD_LOGO):null;if(lg)x.drawImage(lg,22,20,96,96);
+  x.fillStyle='#0f3d2a';x.textBaseline='alphabetic';x.font='700 25px Cinzel,Georgia,serif';x.fillText('YOUR HEIGHNESS',130,60);
+  x.font='500 15px Cinzel,Georgia,serif';x.fillStyle='#8a6420';x.fillText('STOCK LABEL',130,88);
+  /* product name: up to two lines in the left half */
+  const maxW=372,words=String(s.product).split(/\s+/);let fs=34,lines=[];
+  for(;fs>=20;fs-=2){x.font='700 '+fs+'px "Cormorant Garamond",Georgia,serif';lines=[];let cur='';for(const w of words){const t=cur?cur+' '+w:w;if(x.measureText(t).width<=maxW)cur=t;else{if(cur)lines.push(cur);cur=w}}if(cur)lines.push(cur);if(lines.length<=2&&lines.every(l=>x.measureText(l).width<=maxW))break}
+  x.fillStyle='#12281d';lines.slice(0,2).forEach((l,i)=>x.fillText(l,24,160+i*(fs+6)));
+  x.font='500 20px Georgia,serif';x.fillStyle='#555';x.fillText([s.category,M(s.price)+' / '+(s.unit||'each').replace(/s$/,'')].filter(Boolean).join(' · ').slice(0,40),24,248);
+  x.fillStyle='#0f3d2a';x.font='700 34px ui-monospace,Menlo,Consolas,monospace';x.fillText(s.no,24,302);
+  x.font='500 13px Cinzel,Georgia,serif';x.fillStyle='#8a6420';x.fillText('SCAN THE SQUARE AT THE FRONT DESK',24,332);
+  /* one big square code: the phone camera reads it and opens the product page */
+  if(typeof QRCodeLib!='undefined'){const q=new QRCodeLib(0,1);q.addData(scanUrl(s.no));q.make();const n=q.getModuleCount(),m=Math.floor(286/n),sz=m*n,ox=Math.round(548-sz/2),oy=Math.round(H/2-sz/2);
+   x.fillStyle='#0f3d2a';for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))x.fillRect(ox+c*m,oy+r*m,m,m)}
+  return cv}
  async function labelPng(s){const cv=await labelCanvas(s);cv.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='Heighness-label-'+s.no+'.png';document.body.appendChild(a);a.click();setTimeout(()=>{a.remove()},1000)},'image/png')}
  async function labelsPdf(list,each){const J=window.jspdf;if(!J){alert('The PDF tool could not load. Check your internet connection and try again.');return}
   const d=new J.jsPDF({unit:'mm',format:'a4'}),cols=3,rows=7,w=63.5,h=38.1,gx=2.54,left=7.25,top=15.15;let n=0;
@@ -1770,7 +1772,7 @@ const MG=(()=>{
 <div>Units left<b>${Q(sum(left,s=>s.qty_left))}</b><small>across every stock number</small></div>
 <div>${withCost.length?'Profit if all is sold':'Cost of stock left'}<b>${withCost.length?M0(sum(withCost,s=>s.qty_left*(s.price-s.cost))):'—'}</b><small>${withCost.length?'cost of what is left: '+M0(cost):'add the cost price to see profit'}</small></div>
 <div>Low or sold out<b>${lowN}</b><small>${lowN?'see the list below':'nothing to reorder'}</small></div></section>
-<div class="g2"><div class="card"><h2>Add stock</h2><p class="sub">Every stock entry gets its own stock number and a barcode label with our logo. Stick the label on the item, box or shelf: the Front Desk scans it at stock taking and when selling.</p>
+<div class="g2"><div class="card"><h2>Add stock</h2><p class="sub">Every stock entry gets its own stock number and a label with our logo and a square code. Stick the label on the item, box or shelf: the Front Desk scans it at stock taking and when selling.</p>
 <form id="sa" class="mgf" autocomplete="off"><label class="wide">Product<select id="sap" required><option value="">Choose a product</option>${catOptions()}</select></label>
 <label class="wide" id="sanw">Product name on the label<input class="fld" id="san" maxlength="80" required></label>
 <label>Category<input class="fld" id="sac" list="sacl" maxlength="30" value="Other"><datalist id="sacl">${[...new Set(Object.values(CAT).map(c=>c.g).concat(['Other']))].map(g=>`<option value="${E(g)}">`).join('')}</datalist></label>
@@ -1782,8 +1784,8 @@ const MG=(()=>{
 <label>Batch or lab certificate no.<input class="fld" id="sab" maxlength="60"></label>
 <label>Labels to make<input class="fld" id="sal" type="number" min="1" max="60" value="1"></label>
 <label class="wide">Notes<input class="fld" id="sanote" maxlength="200"></label>
-<div class="wide mgrow" style="margin-top:0"><button class="mgb" type="submit">Add stock and make barcode</button></div></form><p class="mgmsg" id="samsg" role="status"></p></div>
-<div class="card" id="salab">${lastAdded?`<h2>Barcode label · ${E(lastAdded.no)}</h2><p class="sub">${E(lastAdded.product)} · ${Q(lastAdded.qty_added)} ${E(lastAdded.unit)} added</p><div class="mglab"><canvas id="salc" width="708" height="354" aria-label="Barcode label ${E(lastAdded.no)}"></canvas><div><p>Print the labels on an A4 sheet of 21 stickers (63.5 × 38.1 mm), or save the picture. The barcode is for a USB scanner; the square code is for a phone camera.</p><div class="mgrow"><button class="mgb" type="button" data-lpdf="${E(lastAdded.no)}" data-n="${lastAdded._labels||1}">Labels PDF (${lastAdded._labels||1})</button><button class="mgb o" type="button" data-lpng="${E(lastAdded.no)}">Label picture</button></div></div></div>`:`<h2>Barcode labels</h2><p class="sub">The label for new stock shows here after you add it.</p><p>Each label carries our logo, the product name, the price, a barcode of the stock number (for example <span class="mgcode">HHS-0001</span>) for a USB scanner, and a square code for scanning with a phone camera.</p><div class="mgrow"><button class="mgb o" type="button" id="laall" ${left.length?'':'disabled'}>Labels PDF for all stock at the counter</button></div>`}</div></div>
+<div class="wide mgrow" style="margin-top:0"><button class="mgb" type="submit">Add stock and make label</button></div></form><p class="mgmsg" id="samsg" role="status"></p></div>
+<div class="card" id="salab">${lastAdded?`<h2>Stock label · ${E(lastAdded.no)}</h2><p class="sub">${E(lastAdded.product)} · ${Q(lastAdded.qty_added)} ${E(lastAdded.unit)} added</p><div class="mglab"><canvas id="salc" width="708" height="354" aria-label="Stock label ${E(lastAdded.no)}"></canvas><div><p>Print the labels on an A4 sheet of 21 stickers (63.5 × 38.1 mm), or save the picture. The Front Desk scans the square code with the camera.</p><div class="mgrow"><button class="mgb" type="button" data-lpdf="${E(lastAdded.no)}" data-n="${lastAdded._labels||1}">Labels PDF (${lastAdded._labels||1})</button><button class="mgb o" type="button" data-lpng="${E(lastAdded.no)}">Label picture</button></div></div></div>`:`<h2>Stock labels</h2><p class="sub">The label for new stock shows here after you add it.</p><p>Each label carries our logo, the product name, the price, the stock number (for example <span class="mgcode">HHS-0001</span>) and one square code. The Front Desk scans the square with the camera: the product's page opens and it is checked off, or written off when sold.</p><div class="mgrow"><button class="mgb o" type="button" id="laall" ${left.length?'':'disabled'}>Labels PDF for all stock at the counter</button></div>`}</div></div>
 <div class="card"><h2>Stock list</h2><p class="sub">Which stock number holds what, how much has sold and how much is left</p>
 <div class="chips">${['At the counter','Low or sold out','Hidden','All'].map(f=>`<button class="btn o ${f==sF?'on':''}" type="button" data-sf="${f}">${f}</button>`).join('')}<input class="fld" id="sq" placeholder="Search" value="${E(sQ)}" style="width:180px" aria-label="Search stock"></div>
 <div class="scroll"><table class="mgt"><tr><th>Stock no.</th><th>Product</th><th>Added</th><th>Sold</th><th>Left</th><th>Price</th><th>Value left</th><th>Status</th><th>Added on</th><th></th></tr>
@@ -1811,7 +1813,7 @@ ${L.length?L.map(s=>{const st=status(s);return `<tr class="${s.active?'':'off'}"
   if(!pid)return msg('samsg','Choose a product.','bad');if(!v('san'))return msg('samsg','Type the product name.','bad');if(!(qty>0))return msg('samsg','Type how many units you are adding.','bad');if(!(price>=0)||v('sapr')=='')return msg('samsg','Type the selling price.','bad');
   const b=e.target.querySelector('button[type=submit]');b.disabled=true;msg('samsg','Saving…');
   try{const r=await HHDB.insert('hh_stock',{product:v('san').slice(0,80),product_id:pid=='__other'?null:pid,category:v('sac')||'Other',unit:v('sau')||'units',qty_added:qty,qty_left:qty,price,cost:cost===''?null:+cost,supplier:v('sas')||null,batch:v('sab')||null,notes:v('sanote')||null,added_by:me()||HHDB.email()});
-   const row=Array.isArray(r)?r[0]:r;row._labels=Math.max(1,Math.min(60,+v('sal')||1));lastAdded=row;(D.stock=D.stock||[]).unshift(row);sF='At the counter';paintStock();msg('samsg','Added as '+row.no+'. Its barcode label is ready.','ok')}
+   const row=Array.isArray(r)?r[0]:r;row._labels=Math.max(1,Math.min(60,+v('sal')||1));lastAdded=row;(D.stock=D.stock||[]).unshift(row);sF='At the counter';paintStock();msg('samsg','Added as '+row.no+'. Its label is ready.','ok')}
   catch(x){b.disabled=false;msg('samsg','Not saved: '+x.message,'bad')}}
  async function saveEdit(){const s=(D.stock||[]).find(x=>x.no==editNo);if(!s)return;const v=id=>$m('#'+id).value.trim();
   let left=+v('eleft'),add=+(v('eadd')||0),added=+s.qty_added;if(!(left>=0))return msg('emsg','Units left must be 0 or more.','bad');if(add<0)return msg('emsg','Units to add must be 0 or more.','bad');
@@ -1848,12 +1850,19 @@ ${L.length?L.map(s=>{const st=status(s);return `<tr class="${s.active?'':'off'}"
 <div class="g2"><div class="card"><h2>Money made per product</h2><p class="sub">Share of sales money, ${E((lab||'').toLowerCase())}</p><div class="mgpie"><div>${pieSvg(seg,'Money made per product')}</div><div>${seg.length?legend(seg):'<p class="empty">No sales in this period.</p>'}</div></div></div>
 <div class="card"><h2>How customers paid</h2><p class="sub">Cash, card or EFT</p><div class="mgpie"><div>${pieSvg(pays.filter(p=>p[1]>0),'How customers paid')}</div><div>${legend(pays)}</div></div>
 <h2 style="margin-top:14px">Sales by employee</h2>${Object.keys(emp).length?`<table><tr><th>Employee</th><th>Sales</th></tr>${Object.entries(emp).sort((a,b)=>b[1]-a[1]).map(e=>`<tr><td>${E(e[0])}</td><td>${M(e[1])}</td></tr>`).join('')}</table>`:'<p class="empty">No sales yet.</p>'}</div></div>
-<div class="card"><h2>What left the counter</h2><p class="sub">Every sale with its stock number and what is left on that stock number now</p><div class="scroll"><table class="mgt"><tr><th>When</th><th>Stock no.</th><th>Product</th><th>Qty</th><th>Total</th><th>Paid</th><th>By</th><th>From</th><th>Left now</th></tr>
-${S.length?S.slice(0,500).map(s=>{const st=leftNow[s.stock_no];return `<tr><td>${fdt(s.created_at)}</td><td><code>${E(s.stock_no)}</code></td><td class="wr">${E(s.product)}</td><td>${Q(s.qty)}</td><td>${M(s.total)}</td><td>${E(s.pay||'')}</td><td>${E(s.employee||'')}</td><td>${s.source=='order'?'Order '+E(s.ref||''):'Counter'+(s.ref?' · '+E(s.ref):'')}</td><td>${st?Q(st.qty_left)+' '+E(st.unit):'—'}</td></tr>`}).join(''):'<tr><td colspan="9" class="empty">No sales in this period.</td></tr>'}</table></div>
+<div class="card"><h2>What left the counter</h2><p class="sub">Every sale with its stock number and what is left on that stock number now</p><div class="scroll"><table class="mgt"><tr><th>When</th><th>Stock no.</th><th>Product</th><th>Qty</th><th>Total</th><th>Paid</th><th>By</th><th>From</th><th>Left now</th><th></th></tr>
+${S.length?S.slice(0,500).map(s=>{const st=leftNow[s.stock_no];return `<tr><td>${fdt(s.created_at)}</td><td><code>${E(s.stock_no)}</code></td><td class="wr">${E(s.product)}</td><td>${Q(s.qty)}</td><td>${M(s.total)}</td><td>${E(s.pay||'')}</td><td>${E(s.employee||'')}</td><td>${s.source=='order'?'Order '+E(s.ref||''):'Counter'+(s.ref?' · '+E(s.ref):'')}</td><td>${st?Q(st.qty_left)+' '+E(st.unit):'—'}</td><td><button class="mgb s r" type="button" data-cx="${E(s.id)}">Cancel</button></td></tr>`}).join(''):'<tr><td colspan="10" class="empty">No sales in this period.</td></tr>'}</table></div>
 <div class="mgrow"><button class="mgb o" type="button" id="slcsv">Download sales (CSV)</button></div></div>`;
   mv().querySelectorAll('[data-sr]').forEach(b=>b.onclick=()=>{sR=b.dataset.sr;paintSales()});
+  mv().querySelectorAll('[data-cx]').forEach(b=>b.onclick=()=>cancelSale(b.dataset.cx));
   $m('#slcsv').onclick=()=>{const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"',L=[['When','Stock no','Product','Category','Qty','Price','Total','Cost','Paid','Employee','Source','Ref'].map(q).join(',')].concat(S.map(s=>[new Date(s.created_at).toLocaleString('en-ZA'),s.stock_no,s.product,s.category,s.qty,s.price,s.total,s.cost,s.pay,s.employee,s.source,s.ref].map(q).join(',')));
    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([L.join('\n')],{type:'text/csv'}));a.download='Heighness-sales-'+dkey(Date.now())+'.csv';a.click()}}
+
+ /* a wrong scan at the Front Desk: remove the sale and put the units back on that stock number */
+ async function cancelSale(id){const s=(D.sales||[]).find(x=>x.id==id);if(!s)return;const st=(D.stock||[]).find(x=>x.no==s.stock_no);
+  if(!await hhConfirm(`Cancel this sale: ${Q(s.qty)} × ${s.product} (${M(s.total)})? ${st?'The units go back on '+s.stock_no+'.':'Its stock number no longer exists, so no units go back.'}`))return;
+  try{await HHDB.del('hh_sales','id=eq.'+id);if(st){const r=await HHDB.update('hh_stock','id=eq.'+st.id,{qty_left:(+st.qty_left)+(+s.qty),updated_at:new Date().toISOString()});Object.assign(st,r&&r[0]||{})}
+   D.sales=D.sales.filter(x=>x.id!=id);paintSales()}catch(x){alert('Not cancelled: '+x.message)}}
 
  /* ---------- People: employees, clock-ins, cards, managers, Front Desk password ---------- */
  async function vPeople(){mv().innerHTML='<p class="mgload">Loading…</p>';await Promise.all([get('staff'),get('clock')]);let mgrs=null;try{mgrs=await HHDB.urpc('hh_managers_list',{})}catch(e){mgrs=null}D.managers=mgrs;paintPeople()}

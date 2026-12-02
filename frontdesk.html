@@ -517,10 +517,11 @@ html.fd-locked #app,html.fd-locked header .tools{visibility:hidden}
 .fd-noaccess,#qd,#pr,[data-qd],[data-a="dl"],[data-a="pr"],[data-a="sh"],#ocp,#is_pdf,#qa,#ex,[data-qr],.fd-hide{display:none!important}
 @media(max-width:560px){.fdc-row{grid-template-columns:26px 1fr auto}.fdc-row .bx{grid-column:1;grid-row:1/span 2}.fdc-row code{grid-column:2;grid-row:1}.fdc-row span{grid-column:2;grid-row:2}.fdc-row small{grid-column:3;grid-row:1/span 2}.fdc-body,.fdc-top{padding-left:14px;padding-right:14px}}
 @media print{#fdg{display:none}}
-.fdc-two{display:grid;grid-template-columns:1fr 230px;gap:16px;align-items:start}
-.fdc-ph{border:1px dashed var(--gold);border-radius:14px;padding:10px;text-align:center;background:#fff}
+.fdc-cam{width:100%;margin:8px 0 4px;min-height:54px!important;font-size:.85rem!important}
+.fdc-ph{border:1px dashed var(--gold);border-radius:14px;padding:8px 12px;text-align:center;background:#fff;margin-top:8px}
+.fdc-ph summary{cursor:pointer;font-weight:600;color:var(--g);padding:4px}
 .fdc-qr canvas{width:180px;height:180px;display:block;margin:6px auto;image-rendering:pixelated}
-@media(max-width:640px){.fdc-two{grid-template-columns:1fr}.fdc-qr canvas{width:200px;height:200px}}
+#fdduty .so{background:var(--gold);color:var(--g);border-color:var(--gold)}
 </style>
 </head><body>
 <header><h1>YOUR HEIGHNESS · FRONT DESK<a class="hsw" href="management.html">Management →</a></h1><div id="hb"></div></header>
@@ -1930,6 +1931,74 @@ const HHDB=(()=>{
  }})();
 window.HHDB=HHDB;
 </script><script>
+/* Your Heighness camera scanner.
+   Opens the phone's camera inside the page. As soon as a stock label's square code
+   (or barcode, on phones that can read barcodes) is seen, the camera view is replaced by
+   a full page with the product's details, so scanning "jumps" straight to the product.
+   Used by the Front Desk (stock taking and counter sales) and by scan.html. */
+const HHCam=(()=>{
+ const JSQR=['https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js','https://unpkg.com/jsqr@1.4.0/dist/jsQR.js'];
+ const E=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+ let ov=null,video=null,stream=null,loopT=null,decode=null,o=null,paused=false,resumeT=null,last='',lastAt=0;
+ const load=urls=>new Promise((res,rej)=>{const t=i=>{if(i>=urls.length)return rej(new Error('load'));const s=document.createElement('script');s.src=urls[i];s.onload=()=>res();s.onerror=()=>{s.remove();t(i+1)};document.head.appendChild(s)};t(0)});
+ async function makeDecoder(){
+  if('BarcodeDetector' in window)try{const f=await BarcodeDetector.getSupportedFormats(),want=['qr_code','code_128'].filter(x=>f.includes(x));
+   if(want.includes('qr_code')){const d=new BarcodeDetector({formats:want});return async v=>{const r=await d.detect(v);return r&&r[0]?r[0].rawValue:null}}}catch(e){}
+  if(!window.jsQR)await load(JSQR);
+  const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
+  return async v=>{const w=v.videoWidth,h=v.videoHeight;if(!w||!h)return null;const k=Math.min(1,800/Math.max(w,h));cv.width=Math.round(w*k);cv.height=Math.round(h*k);
+   cx.drawImage(v,0,0,cv.width,cv.height);const d=cx.getImageData(0,0,cv.width,cv.height),r=window.jsQR(d.data,cv.width,cv.height,{inversionAttempts:'dontInvert'});return r&&r.data?r.data:null}}
+ function css(){if(document.getElementById('hhcam-css'))return;const s=document.createElement('style');s.id='hhcam-css';s.textContent=`
+#hhcam{position:fixed;inset:0;z-index:9500;background:#06140d;color:#fff;display:flex;flex-direction:column;font-family:'Cormorant Garamond',Georgia,serif}
+#hhcam .cb{display:flex;align-items:center;gap:10px;padding:max(10px,env(safe-area-inset-top)) 14px 10px;background:#0f3d2a;border-bottom:2px solid #c9953c}
+#hhcam .cb b{flex:1;font:700 .8rem 'Cinzel',Georgia,serif;letter-spacing:.12em;color:#f0d28a}
+#hhcam .cb button{background:none;border:1px solid #c9953c;color:#f0d28a;border-radius:99px;padding:8px 14px;font:600 .66rem 'Cinzel',Georgia,serif;letter-spacing:.06em;min-height:38px;cursor:pointer}
+#hhcam .bar{padding:8px 14px;background:#0f3d2a;color:#e9dcb8;font-size:1rem;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#hhcam .bar label{border:1px solid #c9953c;border-radius:99px;padding:6px 14px;display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+#hhcam .bar input{accent-color:#c9953c}
+#hhcam .vw{position:relative;flex:1;overflow:hidden;background:#000}
+#hhcam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#hhcam .aim{position:absolute;left:50%;top:50%;width:min(64vw,300px);aspect-ratio:1;transform:translate(-50%,-50%);border:3px solid rgba(240,210,138,.95);border-radius:22px;box-shadow:0 0 0 9999px rgba(0,0,0,.35)}
+#hhcam .tip{position:absolute;left:0;right:0;bottom:max(18px,env(safe-area-inset-bottom));text-align:center;font-size:1.1rem;text-shadow:0 1px 4px #000;padding:0 16px}
+#hhcam .res{position:absolute;inset:0;background:#fbf8ef;color:#12281d;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px 20px}
+#hhcam .res[hidden]{display:none}
+#hhcam .tk{width:104px;height:104px;border-radius:50%;display:grid;place-items:center;font-size:60px;color:#fff;background:#1f8f4e;margin-bottom:8px}
+#hhcam .tk.warn{background:#c9953c}#hhcam .tk.bad{background:#a3281a}#hhcam .tk.out{background:#0f3d2a}
+#hhcam h2{font:700 1.15rem 'Cinzel',Georgia,serif;letter-spacing:.14em;color:#0f3d2a;margin:6px 0}
+#hhcam .no{font:700 1.7rem ui-monospace,Menlo,Consolas,monospace;color:#0f3d2a;letter-spacing:.08em;margin:4px 0}
+#hhcam .pn{font-size:1.6rem;font-weight:700;line-height:1.2;margin-bottom:6px}
+#hhcam table{border-collapse:collapse;margin:10px auto;font-size:1.08rem;min-width:min(100%,320px)}
+#hhcam td{padding:6px 10px;border-bottom:1px solid rgba(15,61,42,.12);text-align:left}#hhcam td+td{text-align:right;font-weight:700}
+#hhcam .acts{display:flex;flex-direction:column;gap:10px;width:min(100%,360px);margin-top:14px}
+#hhcam .acts button{min-height:54px;border-radius:99px;border:1px solid #0f3d2a;background:#0f3d2a;color:#f0d28a;font:700 .8rem 'Cinzel',Georgia,serif;letter-spacing:.08em;cursor:pointer}
+#hhcam .acts button.o{background:#fff;color:#0f3d2a}
+#hhcam .sm{font-size:.95rem;opacity:.75}
+#hhcam .err{color:#a3281a}`;document.head.appendChild(s)}
+ function ui(){css();ov=document.createElement('div');ov.id='hhcam';ov.setAttribute('role','dialog');ov.setAttribute('aria-modal','true');ov.setAttribute('aria-label',o.title||'Camera scanner');
+  ov.innerHTML=`<div class="cb"><b>${E(o.title||'SCAN')}</b><button type="button" data-x>${E(o.closeText||'Close')}</button></div>${o.bar?`<div class="bar">${o.bar}</div>`:''}
+<div class="vw"><video playsinline muted autoplay></video><div class="aim" aria-hidden="true"></div><div class="tip" id="hhcamtip">${E(o.hint||'Point the camera at the square code on the label')}</div><div class="res" hidden aria-live="assertive"></div></div>`;
+  document.body.appendChild(ov);video=ov.querySelector('video');ov.querySelector('[data-x]').onclick=()=>close('user');if(o.onBar)o.onBar(ov.querySelector('.bar'))}
+ async function start(){try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false})}
+  catch(e){return show({kind:'bad',icon:'!',title:'CAMERA NOT AVAILABLE',html:`<p>${e&&e.name=='NotAllowedError'?'Camera permission was refused. Allow the camera for this site in the browser settings, then try again.':'This device or browser could not open the camera.'}</p>`,buttons:[['Close',()=>close('user')]]})}
+  video.srcObject=stream;try{await video.play()}catch(e){}
+  try{decode=await makeDecoder()}catch(e){return show({kind:'bad',icon:'!',title:'SCANNER DID NOT LOAD',html:'<p>The scanner needs the internet the first time. Check the connection and try again.</p>',buttons:[['Close',()=>close('user')]]})}
+  loop()}
+ function loop(){clearTimeout(loopT);if(!ov)return;loopT=setTimeout(async()=>{if(!ov)return;if(!paused&&decode&&video.readyState>=2){let v=null;try{v=await decode(video)}catch(e){}
+   if(v&&!paused){const now=Date.now();if(!(v===last&&now-lastAt<1500)){last=v;lastAt=now;paused=true;if(navigator.vibrate)try{navigator.vibrate(60)}catch(e){}
+    try{await o.onCode(v)}catch(e){show({kind:'bad',icon:'!',title:'SOMETHING WENT WRONG',html:`<p>${E(e.message||e)}</p>`,buttons:[['Scan again',resume]]})}}}}loop()},140)}
+ function show(r){if(!ov)return;paused=true;clearTimeout(resumeT);const el=ov.querySelector('.res');
+  el.innerHTML=`<div class="tk ${E(r.kind||'')}">${r.icon||'&#10003;'}</div><h2>${E(r.title||'')}</h2>${r.no?`<div class="no">${E(r.no)}</div>`:''}${r.name?`<div class="pn">${E(r.name)}</div>`:''}${r.html||''}<div class="acts">${(r.buttons||[]).map((b,i)=>`<button type="button" class="${i?'o':''}" data-b="${i}">${E(b[0])}</button>`).join('')}</div>${r.auto?`<p class="sm" id="hhcamauto">Back to the camera in ${Math.round(r.auto/1000)} s…</p>`:''}`;
+  el.hidden=false;el.scrollTop=0;(r.buttons||[]).forEach((b,i)=>{el.querySelector(`[data-b="${i}"]`).onclick=()=>{clearTimeout(resumeT);b[1]()}});
+  if(r.auto)resumeT=setTimeout(resume,r.auto)}
+ function resume(){if(!ov)return;clearTimeout(resumeT);ov.querySelector('.res').hidden=true;paused=false;last='';}
+ function close(why){clearTimeout(loopT);clearTimeout(resumeT);if(stream)stream.getTracks().forEach(t=>{try{t.stop()}catch(e){}});stream=null;if(ov)ov.remove();ov=null;video=null;paused=false;const f=o&&o.onClose;o=null;if(f)f(why)}
+ return{open(opts){if(ov)close();o=opts||{};paused=false;last='';ui();start()},show,resume,close,
+  get on(){return !!ov},supported:()=>!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia),
+  code:v=>{const m=String(v||'').match(/HHS-?(\d{1,6})/i);return m?'HHS-'+m[1].padStart(4,'0'):null},
+  pair:v=>{const m=String(v||'').match(/pair=([0-9a-f-]{36})/i);return m?m[1]:null}};
+})();
+window.HHCam=HHCam;
+</script><script>
 /* Your Heighness Front Desk: password, clock-in, stock taking, counter sales and shared data.
    Opening the Front Desk:
    1. the Front Desk password (Management can change it under People),
@@ -1995,9 +2064,9 @@ const HHFD=(()=>{
  function check(){const L=S.check_list||[],done=L.filter(x=>x.checked).length;doneShown=false;
   box(`<div class="fdc-wrap"><div class="fdc-top">${logo()?`<img src="${logo()}" alt="">`:''}<div><h2>STOCK TAKING</h2><p>${E(S.employee||'')}: scan every item at the counter. The Front Desk opens when all ${L.length} are checked.</p></div></div>
 <div class="fdc-body"><div class="fdc-bar" aria-hidden="true"><i style="width:${L.length?Math.round(done/L.length*100):100}%"></i></div><p><b id="fdcn">${done} of ${L.length}</b> checked</p>
-<div class="fdc-two"><div><div class="fdc-scan"><input class="fld" id="fdcs" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Scan a stock barcode" placeholder="USB scanner: scan here"></div>
-<p class="fdg-sm">With a USB barcode scanner, scan each label's barcode. With a phone, use the square code on the right.</p></div>
-<div class="fdc-ph"><b>Scanning with a phone?</b><div class="fdc-qr" id="fdqr" aria-label="Square code that connects a phone to this Front Desk"></div><p class="fdg-sm">1. Scan this square with the phone camera and open the link.<br>2. Then scan the square code on each stock label. The item ticks here.</p></div></div>
+${window.HHCam&&HHCam.supported()?'<button class="btn big fdc-cam" type="button" id="fdcam">Scan with the camera</button>':''}
+<div class="fdc-scan"><input class="fld" id="fdcs" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Type a stock number" placeholder="Or type a stock number, e.g. HHS-0001"></div>
+<details class="fdc-ph"><summary>Scanning with another phone?</summary><div class="fdc-qr" id="fdqr" aria-label="Square code that connects another phone to this Front Desk"></div><p class="fdg-sm">Scan this square with the other phone and open the link. Then use that phone to scan each label: the items tick here.</p></details>
 <div class="fdc-list" role="list">${L.map(x=>`<div class="fdc-row${x.checked?' ok':''}" role="listitem" data-no="${E(x.no)}"><span class="bx" aria-label="${x.checked?'checked':'not checked'}">${x.checked?'&#10003;':''}</span><code>${E(x.no)}</code><span>${E(x.product)}</span><small>${qty(x.left)} ${E(x.unit||'')}</small></div>`).join('')}</div>
 <div class="fdc-foot"><span class="fdg-sm">Started by ${E(S.employee||'')}</span><button class="fdg-link" type="button" id="fdco">Not you? Clock out</button></div></div>
 <div class="fdc-res" id="fdcr" hidden aria-live="assertive"></div></div>`,true);
@@ -2006,7 +2075,7 @@ const HHFD=(()=>{
   const keep=()=>{if(fine)return;if(gate&&!gate.hidden&&document.activeElement!==inp&&!(document.activeElement&&document.activeElement.id=='fdco'))inp.focus({preventScroll:true})};
   inp.onkeydown=e=>{if(e.key=='Enter'){e.preventDefault();const v=inp.value.trim();inp.value='';if(v)scan(v)}};
   inp.onblur=()=>setTimeout(keep,150);setTimeout(keep,60);
-  gate.querySelector('#fdco').onclick=clockOut;
+  gate.querySelector('#fdco').onclick=clockOut;const cb=gate.querySelector('#fdcam');if(cb)cb.onclick=camCheck;
   clearInterval(pollT);pollT=setInterval(poll,2500)}
  const pick=c=>{const m=String(c||'').match(/HHS-?\d{1,6}/i);return m?m[0]:String(c||'').trim()};
  function tick(no,checked,total){const it=(S.check_list||[]).find(x=>x.no==no);if(it)it.checked=true;
@@ -2029,6 +2098,32 @@ const HHFD=(()=>{
   fresh.forEach(x=>tick(x.no,n,total));
   if(fresh.length){const x=fresh[fresh.length-1];result('ok','&#10003;','PRODUCT CHECKED',x.no,x.product,`Scanned by phone · ${qty(x.left)} ${x.unit||''} on record · ${n} of ${total} checked`)}
   if(s.check_done&&total)finish(total)}
+ /* the phone's camera inside the Front Desk: each scan jumps straight to the product's page */
+ const notLabel={kind:'bad',icon:'×',title:'NOT A STOCK LABEL',html:'<p>Scan the square code on a Your Heighness stock label.</p>',auto:2500};
+ function camCheck(){HHCam.open({title:'STOCK TAKING',closeText:'Back',hint:'Point the camera at the square code on each stock label',
+  onCode:async v=>{const no=HHCam.code(v);if(!no)return HHCam.show(notLabel);
+   let r;try{r=await HHDB.rpc('hh_fd_check',{p_token:tok,p_code:no})}
+   catch(x){if(isSession(x)){HHCam.close('lock');return login('Please enter the password again.')}return HHCam.show({kind:'bad',icon:'!',title:'NOT CHECKED',no,html:`<p>${x.status===0?'No internet connection. Scan again in a moment.':E(x.message)}</p>`,buttons:[['Scan again',HHCam.resume]]})}
+   if(!r.ok)return HHCam.show(r.reason=='not_on_list'?{kind:'warn',icon:'?',title:"NOT ON TODAY'S LIST",no:r.no,name:r.product,html:'<p>This item was added after you clocked in, or it has none left. Carry on with the others.</p>',buttons:[['Scan the next label',HHCam.resume]]}
+    :{kind:'bad',icon:'×',title:'NOT RECOGNISED',no,html:'<p>No stock uses this number.</p>',buttons:[['Scan the next label',HHCam.resume]]});
+   tick(r.no,r.checked,r.total);const st=byNo(r.no)||{};
+   HHCam.show({kind:r.again?'warn':'',icon:'&#10003;',title:r.again?'ALREADY CHECKED':'PRODUCT CHECKED',no:r.no,name:r.product,
+    html:`<p><b>Available</b> at the counter</p><table><tr><td>Category</td><td>${E(r.category||'')}</td></tr><tr><td>Units on record</td><td>${qty(r.left)} ${E(r.unit||'')}</td></tr>${st.price!=null?`<tr><td>Price</td><td>${money(st.price)} each</td></tr><tr><td>Value</td><td>${money(st.price*r.left)}</td></tr>`:''}<tr><td>Stock taking</td><td>${r.checked} of ${r.total} checked</td></tr></table>${r.done?'<p><b>Stock taking is complete.</b></p>':''}`,
+    buttons:r.done?[['Open the Front Desk',()=>{HHCam.close('done');finish(r.total)}]]:[['Scan the next label',HHCam.resume],['Stop scanning',()=>HHCam.close('user')]],auto:r.done?0:3000});
+   if(r.done)setTimeout(()=>{if(HHCam.on)HHCam.close('done');finish(r.total)},2500)}})}
+ function camSell(){let p0=ld('hh_fd_campay','Cash');
+  const sell1=async no=>{const s=byNo(no);if(!s)return HHCam.show({kind:'warn',icon:'?',title:'NOT AT THE COUNTER',no,html:'<p>This stock number is sold out, hidden by Management, or not one of ours.</p>',buttons:[['Scan the next item',HHCam.resume]]});
+   try{const r=await HHDB.rpc('hh_fd_sale',{p_token:tok,p_items:[{no,qty:1}],p_pay:p0,p_ref:'Camera scan',p_source:'counter'});S.stock=r.stock||S.stock;
+    try{S=Object.assign(S,await HHDB.rpc('hh_fd_state',{p_token:tok}))}catch(e){}const left=(byNo(no)||{left:0}).left;
+    HHCam.show({kind:'out',icon:'&#10003;',title:'SOLD · WRITTEN OFF',no,name:s.product,html:`<table><tr><td>Price</td><td>${money(s.price)}</td></tr><tr><td>Paid by</td><td>${E(p0)}</td></tr><tr><td>Left at the counter</td><td>${qty(left)} ${E(s.unit)}</td></tr><tr><td>Counter sales today</td><td>${money(S.today&&S.today.total)}</td></tr></table>`,
+     buttons:[['Scan the next item',HHCam.resume]].concat(+left>0?[['Sell one more of these',()=>sell1(no)]]:[]).concat([['Done',()=>HHCam.close('user')]])});flash('Sold: '+s.product+' ('+no+')')}
+   catch(x){if(isSession(x)&&!/finish|clock in/i.test(x.message)){HHCam.close('lock');return relock()}
+    HHCam.show({kind:'bad',icon:'!',title:'NOT SOLD',no,name:s.product,html:`<p class="err">${x.status===0?'No internet connection. Nothing was written off; scan again.':E(x.message)}</p>`,buttons:[['Scan again',HHCam.resume],['Done',()=>HHCam.close('user')]]})}};
+  HHCam.open({title:'SCAN OUT · SELL',closeText:'Done',hint:'Scan the square code on each item being sold',
+   bar:`Paid by: ${['Cash','Card','EFT'].map(p=>`<label><input type="radio" name="campay" value="${p}" ${p0==p?'checked':''}> ${p}</label>`).join('')}`,
+   onBar:b=>b.querySelectorAll('input').forEach(r=>r.onchange=()=>{p0=r.value;sv('hh_fd_campay',p0)}),
+   onClose:()=>{if(unlocked&&typeof tab!='undefined'&&tab=='counter')counter()},
+   onCode:v=>{const no=HHCam.code(v);return no?sell1(no):HHCam.show(notLabel)}})}
  function result(kind,icon,title,no,name,line){const el=gate&&gate.querySelector('#fdcr');if(!el)return;
   el.className='fdc-res '+(kind=='ok'?'':kind);el.innerHTML=`<div class="tick">${icon}</div><h3>${E(title)}</h3>${no?`<div class="no">${E(no)}</div>`:''}${name?`<div class="pn">${E(name)}</div>`:''}${line?`<p>${E(line)}</p>`:''}<button class="btn" type="button" id="fdcb">Back to the list</button>`;el.hidden=false;
   const back=()=>{el.hidden=true;const i=gate.querySelector('#fdcs');if(i&&!('ontouchstart' in window))i.focus()};el.querySelector('#fdcb').onclick=back;clearTimeout(resT);resT=setTimeout(back,kind=='ok'?2600:4500);
@@ -2038,7 +2133,7 @@ const HHFD=(()=>{
  function open(){clearInterval(pollT);unlocked=true;if(gate){gate.hidden=true;gate.innerHTML=''}document.documentElement.classList.remove('fd-locked');duty();
   try{if(typeof view=='function')view()}catch(e){}startSync()}
  function duty(){const h=document.querySelector('header');if(!h||!S)return;let d=document.getElementById('fdduty');if(!d){d=document.createElement('div');d.id='fdduty';h.appendChild(d)}
-  d.innerHTML=`<span>On duty: <b>${E(S.employee||'')}</b></span><button type="button" id="fdout">Clock out</button>`;d.querySelector('#fdout').onclick=()=>hhConfirm('Clock out '+(S.employee||'')+'? The next person enters the password and clocks in.').then(ok=>{if(ok)clockOut()})}
+  d.innerHTML=`<span>On duty: <b>${E(S.employee||'')}</b></span>${unlocked&&window.HHCam&&HHCam.supported()?'<button type="button" id="fdso" class="so">Scan out a sale</button>':''}<button type="button" id="fdout">Clock out</button>`;const so=d.querySelector('#fdso');if(so)so.onclick=camSell;d.querySelector('#fdout').onclick=()=>hhConfirm('Clock out '+(S.employee||'')+'? The next person enters the password and clocks in.').then(ok=>{if(ok)clockOut()})}
  async function clockOut(){const t=tok;stopSync();try{if(t)await HHDB.rpc('hh_fd_clockout',{p_token:t})}catch(e){}const d=document.getElementById('fdduty');if(d)d.remove();login('Clocked out.')}
 
  /* ---------- counter sales ---------- */
@@ -2054,7 +2149,7 @@ const HHFD=(()=>{
   const lines=cart.map(l=>Object.assign({},l,{s:byNo(l.no)})).filter(l=>l.s),tot=lines.reduce((a,l)=>a+l.qty*l.s.price,0);
   const today=S.today||{total:0,count:0};
   tb.innerHTML=(lastSale?`<div class="card cs-rc"><h2>Sale recorded &#10003;</h2><p>${E(lastSale.when)} · ${E(lastSale.pay)} · by ${E(S.employee||'')}</p><table class="stk"><tr><th>Stock no.</th><th>Product</th><th>Qty</th><th>Total</th></tr>${lastSale.lines.map(l=>`<tr><td>${E(l.no||'')}</td><td>${E(l.product||'')}</td><td>${qty(l.qty)}</td><td>${money(l.total)}</td></tr>`).join('')}<tr><td colspan="3"><b>Total</b></td><td><b>${money(lastSale.total)}</b></td></tr></table><p class="fdg-sm">The sale is in Management's records. Nothing to print.</p></div>`:'')+
-  `<div class="card"><h2>Counter sale</h2><p>Scan the barcode on the item, or tap it below. Today at the counter: <b>${money(today.total)}</b> from ${today.count} sale line${today.count==1?'':'s'}.</p>
+  `<div class="card"><h2>Counter sale</h2>${window.HHCam&&HHCam.supported()&&stock().length?'<button class="btn big" type="button" id="cscam" style="width:100%;margin:4px 0 12px">Scan out with the camera</button>':''}<p>Scan the barcode on the item, or tap it below. Today at the counter: <b>${money(today.total)}</b> from ${today.count} sale line${today.count==1?'':'s'}.</p>
 <div class="cs-scan"><input class="fld" id="csq" autocomplete="off" spellcheck="false" placeholder="Scan or type a stock number, e.g. HHS-0001" aria-label="Scan or type a stock number"><button class="btn" id="csa" type="button">Add</button></div><p class="fdm" id="csm" role="status"></p>
 ${lines.length?`<div style="overflow:auto"><table class="stk"><tr><th>Stock no.</th><th>Product</th><th>Price</th><th>Qty</th><th>Total</th><th></th></tr>${lines.map((l,i)=>`<tr><td><code>${E(l.no)}</code></td><td>${E(l.s.product)}<br><small>${qty(l.s.left)} ${E(l.s.unit)} left</small></td><td>${money(l.s.price)}</td><td><span class="cs-q"><button type="button" data-m="${i}" aria-label="One less">−</button><input data-q="${i}" inputmode="decimal" value="${qty(l.qty)}" aria-label="Quantity"><button type="button" data-p="${i}" aria-label="One more">+</button></span></td><td>${money(l.qty*l.s.price)}</td><td><button class="btn o" type="button" data-x="${i}">Remove</button></td></tr>`).join('')}</table></div>
 <div class="cs-pay"><b>Paid by:</b>${['Cash','Card','EFT'].map(p=>`<label><input type="radio" name="cspay" value="${p}" ${pay==p?'checked':''}> ${p}</label>`).join('')}<input class="fld" id="csr" maxlength="40" placeholder="Member no. or note (optional)" style="max-width:240px;margin:0"></div>
@@ -2068,7 +2163,7 @@ ${lines.length?`<div style="overflow:auto"><table class="stk"><tr><th>Stock no.<
   tb.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{cart.splice(+b.dataset.x,1);counter()});
   tb.querySelectorAll('[data-q]').forEach(i=>i.onchange=()=>{const l=cart[+i.dataset.q],s=l&&byNo(l.no),v=Math.round((+i.value.replace(',','.')||0)*100)/100;if(!l)return;if(v<=0)cart.splice(+i.dataset.q,1);else l.qty=Math.min(v,+s.left);counter()});
   tb.querySelectorAll('input[name=cspay]').forEach(r=>r.onchange=()=>{pay=r.value});
-  const c=document.getElementById('csc');if(c)c.onclick=()=>{cart=[];counter()};
+  const c=document.getElementById('csc');if(c)c.onclick=()=>{cart=[];counter()};const cc=document.getElementById('cscam');if(cc)cc.onclick=camSell;
   const go=document.getElementById('csgo');if(go)go.onclick=sell;
   if(!document.activeElement||document.activeElement===document.body)q.focus({preventScroll:true})}
  async function sell(){const go=document.getElementById('csgo'),m=document.getElementById('csm');if(!cart.length)return;go.disabled=true;
