@@ -517,6 +517,10 @@ html.fd-locked #app,html.fd-locked header .tools{visibility:hidden}
 .fd-noaccess,#qd,#pr,[data-qd],[data-a="dl"],[data-a="pr"],[data-a="sh"],#ocp,#is_pdf,#qa,#ex,[data-qr],.fd-hide{display:none!important}
 @media(max-width:560px){.fdc-row{grid-template-columns:26px 1fr auto}.fdc-row .bx{grid-column:1;grid-row:1/span 2}.fdc-row code{grid-column:2;grid-row:1}.fdc-row span{grid-column:2;grid-row:2}.fdc-row small{grid-column:3;grid-row:1/span 2}.fdc-body,.fdc-top{padding-left:14px;padding-right:14px}}
 @media print{#fdg{display:none}}
+.fdc-two{display:grid;grid-template-columns:1fr 230px;gap:16px;align-items:start}
+.fdc-ph{border:1px dashed var(--gold);border-radius:14px;padding:10px;text-align:center;background:#fff}
+.fdc-qr canvas{width:180px;height:180px;display:block;margin:6px auto;image-rendering:pixelated}
+@media(max-width:640px){.fdc-two{grid-template-columns:1fr}.fdc-qr canvas{width:200px;height:200px}}
 </style>
 </head><body>
 <header><h1>YOUR HEIGHNESS · FRONT DESK<a class="hsw" href="management.html">Management →</a></h1><div id="hb"></div></header>
@@ -1954,7 +1958,7 @@ const HHFD=(()=>{
  function busy(m){box(head('YOUR HEIGHNESS · FRONT DESK')+`<p>${E(m)}</p>`)}
  function offline(){box(head('YOUR HEIGHNESS · FRONT DESK')+`<p>The Front Desk needs the internet to open, because the stock, sales and clock-ins are shared with Management.</p><p class="fdg-sm">Check the Wi-Fi or mobile data, then try again.</p><button class="btn big" id="fdr">Try again</button>`);
   gate.querySelector('#fdr').onclick=start}
- function login(msg){setTok(null);S=null;unlocked=false;
+ function login(msg){clearInterval(pollT);setTok(null);S=null;unlocked=false;
   box(head('YOUR HEIGHNESS · FRONT DESK','Enter the Front Desk password to start.')+`<form id="fdl" autocomplete="off"><input class="fld" id="fdp" type="password" inputmode="numeric" autocomplete="current-password" aria-label="Front Desk password" placeholder="••••"><button class="btn big" type="submit">Open the Front Desk</button></form><p class="fdg-er" id="fder" role="alert">${E(msg||'')}</p>`);
   const f=gate.querySelector('#fdl'),p=gate.querySelector('#fdp'),er=gate.querySelector('#fder');setTimeout(()=>p.focus(),50);
   f.onsubmit=async e=>{e.preventDefault();const pin=p.value.trim();if(!pin){er.textContent='Type the password.';return}
@@ -1980,40 +1984,58 @@ const HHFD=(()=>{
  function after(){if(!S||!S.ok)return login();if(!S.clocked){staff=S.staff||staff;return who()}
   if(!S.check_done&&(S.check_list||[]).length)return check();open()}
 
- /* ---------- stock taking ---------- */
- let resT=null;
- function check(){const L=S.check_list||[],done=L.filter(x=>x.checked).length;
+ /* ---------- stock taking ----------
+    Two ways to scan: a USB barcode scanner into this screen, or a phone camera.
+    The phone connects once by scanning the square code on this screen; after that each
+    label's square code opens the scan page on the phone, which ticks the item here. */
+ let resT=null,pollT=null,doneShown=false;
+ const pairUrl=()=>{try{return new URL('scan.html#pair='+tok,location.href).href}catch(e){return ''}};
+ function qrCanvas(text,px){if(typeof QRCodeLib=='undefined'||!text)return null;const q=new QRCodeLib(0,0);q.addData(text);q.make();const n=q.getModuleCount(),m=Math.max(2,Math.floor(px/(n+8))),cv=document.createElement('canvas');
+  cv.width=cv.height=m*(n+8);const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);x.fillStyle='#0f3d2a';for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))x.fillRect((c+4)*m,(r+4)*m,m,m);return cv}
+ function check(){const L=S.check_list||[],done=L.filter(x=>x.checked).length;doneShown=false;
   box(`<div class="fdc-wrap"><div class="fdc-top">${logo()?`<img src="${logo()}" alt="">`:''}<div><h2>STOCK TAKING</h2><p>${E(S.employee||'')}: scan every item at the counter. The Front Desk opens when all ${L.length} are checked.</p></div></div>
 <div class="fdc-body"><div class="fdc-bar" aria-hidden="true"><i style="width:${L.length?Math.round(done/L.length*100):100}%"></i></div><p><b id="fdcn">${done} of ${L.length}</b> checked</p>
-<div class="fdc-scan"><input class="fld" id="fdcs" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Scan a stock barcode" placeholder="Scan a barcode"></div>
-<p class="fdg-sm">Point the barcode scanner at each Your Heighness stock label. The box ticks itself.</p>
+<div class="fdc-two"><div><div class="fdc-scan"><input class="fld" id="fdcs" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Scan a stock barcode" placeholder="USB scanner: scan here"></div>
+<p class="fdg-sm">With a USB barcode scanner, scan each label's barcode. With a phone, use the square code on the right.</p></div>
+<div class="fdc-ph"><b>Scanning with a phone?</b><div class="fdc-qr" id="fdqr" aria-label="Square code that connects a phone to this Front Desk"></div><p class="fdg-sm">1. Scan this square with the phone camera and open the link.<br>2. Then scan the square code on each stock label. The item ticks here.</p></div></div>
 <div class="fdc-list" role="list">${L.map(x=>`<div class="fdc-row${x.checked?' ok':''}" role="listitem" data-no="${E(x.no)}"><span class="bx" aria-label="${x.checked?'checked':'not checked'}">${x.checked?'&#10003;':''}</span><code>${E(x.no)}</code><span>${E(x.product)}</span><small>${qty(x.left)} ${E(x.unit||'')}</small></div>`).join('')}</div>
 <div class="fdc-foot"><span class="fdg-sm">Started by ${E(S.employee||'')}</span><button class="fdg-link" type="button" id="fdco">Not you? Clock out</button></div></div>
 <div class="fdc-res" id="fdcr" hidden aria-live="assertive"></div></div>`,true);
-  const inp=gate.querySelector('#fdcs');
-  const keep=()=>{if(gate&&!gate.hidden&&document.activeElement!==inp&&!(document.activeElement&&document.activeElement.id=='fdco'))inp.focus({preventScroll:true})};
+  const qc=qrCanvas(pairUrl(),200);if(qc)gate.querySelector('#fdqr').appendChild(qc);
+  const inp=gate.querySelector('#fdcs'),fine=('ontouchstart' in window)&&matchMedia('(pointer:coarse)').matches;
+  const keep=()=>{if(fine)return;if(gate&&!gate.hidden&&document.activeElement!==inp&&!(document.activeElement&&document.activeElement.id=='fdco'))inp.focus({preventScroll:true})};
   inp.onkeydown=e=>{if(e.key=='Enter'){e.preventDefault();const v=inp.value.trim();inp.value='';if(v)scan(v)}};
   inp.onblur=()=>setTimeout(keep,150);setTimeout(keep,60);
-  gate.querySelector('#fdco').onclick=clockOut}
- async function scan(code){
+  gate.querySelector('#fdco').onclick=clockOut;
+  clearInterval(pollT);pollT=setInterval(poll,2500)}
+ const pick=c=>{const m=String(c||'').match(/HHS-?\d{1,6}/i);return m?m[0]:String(c||'').trim()};
+ function tick(no,checked,total){const it=(S.check_list||[]).find(x=>x.no==no);if(it)it.checked=true;
+  const row=gate&&gate.querySelector(`.fdc-row[data-no="${CSS.escape(no)}"]`);if(row){row.classList.add('ok');row.querySelector('.bx').innerHTML='&#10003;'}
+  const n=gate&&gate.querySelector('#fdcn');if(n)n.textContent=checked+' of '+total;const bar=gate&&gate.querySelector('.fdc-bar i');if(bar)bar.style.width=Math.round(checked/Math.max(1,total)*100)+'%'}
+ function finish(total){if(doneShown)return;doneShown=true;clearInterval(pollT);clearTimeout(resT);setTimeout(async()=>{try{S=await HHDB.rpc('hh_fd_state',{p_token:tok})}catch(e){}
+   const el=gate&&gate.querySelector('#fdcr');if(el){el.className='fdc-res';el.innerHTML=`<div class="tick">&#10003;</div><h3>STOCK TAKING COMPLETE</h3><p>All ${total} items are checked. Opening the Front Desk…</p>`;el.hidden=false}
+   setTimeout(()=>{S&&S.check_done?open():after()},1600)},1400)}
+ async function scan(code){code=pick(code);
   let r;try{r=await HHDB.rpc('hh_fd_check',{p_token:tok,p_code:code})}
   catch(x){if(isSession(x))return login('Please enter the password again.');return result('bad','!','NOT CHECKED',x.status===0?'No internet connection. Scan the item again in a moment.':x.message,'','')}
   if(!r.ok){if(r.reason=='not_on_list')return result('warn','?','NOT ON TODAY\'S LIST',r.no,r.product,'This item was added after you clocked in or has none left. Carry on with the others.');
    return result('bad','×','NOT RECOGNISED',r.code||code,'','This is not a Your Heighness stock label. Scan the label that starts with HHS.')}
-  const it=(S.check_list||[]).find(x=>x.no==r.no);if(it)it.checked=true;
-  const row=gate.querySelector(`.fdc-row[data-no="${CSS.escape(r.no)}"]`);if(row){row.classList.add('ok');row.querySelector('.bx').innerHTML='&#10003;'}
-  const n=gate.querySelector('#fdcn');if(n)n.textContent=r.checked+' of '+r.total;const bar=gate.querySelector('.fdc-bar i');if(bar)bar.style.width=Math.round(r.checked/Math.max(1,r.total)*100)+'%';
+  tick(r.no,r.checked,r.total);
   result(r.again?'warn':'ok','&#10003;',r.again?'ALREADY CHECKED':'PRODUCT CHECKED',r.no,r.product,`${qty(r.left)} ${r.unit||''} on record · ${r.checked} of ${r.total} checked`);
-  if(r.done){clearTimeout(resT);setTimeout(async()=>{try{S=await HHDB.rpc('hh_fd_state',{p_token:tok})}catch(e){}
-   const el=gate.querySelector('#fdcr');if(el){el.className='fdc-res';el.innerHTML=`<div class="tick">&#10003;</div><h3>STOCK TAKING COMPLETE</h3><p>All ${r.total} items are checked. Opening the Front Desk…</p>`;el.hidden=false}
-   setTimeout(()=>{S&&S.check_done?open():after()},1600)},1400)}}
+  if(r.done)finish(r.total)}
+ async function poll(){if(!tok||!gate||gate.hidden||!document.getElementById('fdcs')){clearInterval(pollT);return}
+  let s;try{s=await HHDB.rpc('hh_fd_state',{p_token:tok})}catch(e){if(isSession(e)){clearInterval(pollT);login('Please enter the password again.')}return}
+  const L=s.check_list||[],total=L.length,n=L.filter(x=>x.checked).length,fresh=L.filter(x=>x.checked&&!(S.check_list||[]).some(y=>y.no==x.no&&y.checked));
+  fresh.forEach(x=>tick(x.no,n,total));
+  if(fresh.length){const x=fresh[fresh.length-1];result('ok','&#10003;','PRODUCT CHECKED',x.no,x.product,`Scanned by phone · ${qty(x.left)} ${x.unit||''} on record · ${n} of ${total} checked`)}
+  if(s.check_done&&total)finish(total)}
  function result(kind,icon,title,no,name,line){const el=gate&&gate.querySelector('#fdcr');if(!el)return;
   el.className='fdc-res '+(kind=='ok'?'':kind);el.innerHTML=`<div class="tick">${icon}</div><h3>${E(title)}</h3>${no?`<div class="no">${E(no)}</div>`:''}${name?`<div class="pn">${E(name)}</div>`:''}${line?`<p>${E(line)}</p>`:''}<button class="btn" type="button" id="fdcb">Back to the list</button>`;el.hidden=false;
-  const back=()=>{el.hidden=true;const i=gate.querySelector('#fdcs');if(i)i.focus()};el.querySelector('#fdcb').onclick=back;clearTimeout(resT);resT=setTimeout(back,kind=='ok'?2600:4500);
-  const i=gate.querySelector('#fdcs');if(i)i.focus({preventScroll:true})}
+  const back=()=>{el.hidden=true;const i=gate.querySelector('#fdcs');if(i&&!('ontouchstart' in window))i.focus()};el.querySelector('#fdcb').onclick=back;clearTimeout(resT);resT=setTimeout(back,kind=='ok'?2600:4500);
+  const i=gate.querySelector('#fdcs');if(i&&!('ontouchstart' in window))i.focus({preventScroll:true})}
 
  /* ---------- open / clock out ---------- */
- function open(){unlocked=true;if(gate){gate.hidden=true;gate.innerHTML=''}document.documentElement.classList.remove('fd-locked');duty();
+ function open(){clearInterval(pollT);unlocked=true;if(gate){gate.hidden=true;gate.innerHTML=''}document.documentElement.classList.remove('fd-locked');duty();
   try{if(typeof view=='function')view()}catch(e){}startSync()}
  function duty(){const h=document.querySelector('header');if(!h||!S)return;let d=document.getElementById('fdduty');if(!d){d=document.createElement('div');d.id='fdduty';h.appendChild(d)}
   d.innerHTML=`<span>On duty: <b>${E(S.employee||'')}</b></span><button type="button" id="fdout">Clock out</button>`;d.querySelector('#fdout').onclick=()=>hhConfirm('Clock out '+(S.employee||'')+'? The next person enters the password and clocks in.').then(ok=>{if(ok)clockOut()})}
@@ -2022,7 +2044,7 @@ const HHFD=(()=>{
  /* ---------- counter sales ---------- */
  const stock=()=>(S&&Array.isArray(S.stock)?S.stock:[]);
  const byNo=no=>stock().find(x=>x.no==no);
- const norm=c=>{c=String(c||'').toUpperCase().replace(/\s/g,'');const m=c.match(/^HHS-?(\d+)$/);return m?'HHS-'+m[1].padStart(4,'0'):c};
+ const norm=c=>{c=String(c||'').toUpperCase().replace(/\s/g,'');const m=c.match(/HHS-?(\d{1,6})/);return m?'HHS-'+m[1].padStart(4,'0'):c};
  function add(code,box){const no=norm(code),s=byNo(no),m=document.getElementById('csm');
   if(!s){if(m){m.className='fdm bad';m.textContent=no?`${no} is not at the counter (sold out, or not a stock label).`:''}return}
   const l=cart.find(x=>x.no==no),have=l?l.qty:0;if(have+1>+s.left){if(m){m.className='fdm bad';m.textContent=`Only ${qty(s.left)} ${s.unit} of ${s.product} left.`}return}
