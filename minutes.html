@@ -1,0 +1,1111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1240e0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Minute Book">
+<title>Minute Book</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a working registry, calm and exact, like a company's minute book.
+   IDEA: an engineering datasheet: a cobalt title strip, then dense, exact panels.
+   PICTURE: the working library list and the voice-to-minutes pipeline.
+   COLOUR and TYPE: cobalt strip, white sheet, black ink, pale cobalt zones. Space Grotesk + Inter.
+   LAYOUT: one column up to 880px, sticky strip, cards stack on phones. */
+:root{color-scheme:light;--bg:#ffffff;--ink:#0b0d12;--mute:#5b6477;--zone:#eef2ff;--line:#d9def0;--brand:#1240e0;--brand-ink:#1240e0;--bad:#c8102e;--card:#ffffff;--focus:rgba(18,64,224,.45);--bad-line:rgba(200,16,46,.4)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0a0d18;--ink:#e8ebf5;--mute:#9aa3b8;--zone:#121a33;--line:#26304d;--brand-ink:#8aa4ff;--bad:#ff6b7d;--card:#0f1528;--bad-line:rgba(255,107,125,.4)}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0a0d18;--ink:#e8ebf5;--mute:#9aa3b8;--zone:#121a33;--line:#26304d;--brand-ink:#8aa4ff;--bad:#ff6b7d;--card:#0f1528;--bad-line:rgba(255,107,125,.4)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3,h4,.brand{font-family:"Space Grotesk",Inter,system-ui,sans-serif;line-height:1.1;margin:0}
+h1{font-size:clamp(28px,6vw,40px);font-weight:600;text-wrap:balance}
+h2{font-size:22px;font-weight:600}
+h3{font-size:17px;font-weight:600}
+a{color:var(--brand-ink)}
+.strip{position:sticky;top:0;z-index:5;background:var(--brand);color:#fff;display:flex;align-items:center;gap:12px;padding:10px max(4vw,14px);flex-wrap:wrap}
+.brand{font-size:20px;font-weight:700;letter-spacing:-.01em;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff;text-decoration:none}
+.brand small{font:500 12px Inter,sans-serif;opacity:.75;margin-left:8px}
+#nav{display:flex;gap:6px}
+#nav button{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.45);min-height:40px;padding:0 14px;font-size:15px}
+#nav button.on{background:#fff;color:var(--brand)}
+main{max-width:880px;margin:0 auto}
+.band{padding:clamp(20px,4vw,40px) max(4vw,16px)}
+.titlerow{display:flex;align-items:end;justify-content:space-between;gap:12px;margin-bottom:16px}
+.lede{color:var(--mute);margin:6px 0 0;max-width:62ch}
+button,.btn{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+button.primary,.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+button.danger{color:var(--bad);border-color:var(--bad-line)}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+label{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
+label small{font-weight:400;color:var(--mute)}
+input,select,textarea{width:100%;font:16px Inter,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:11px 12px;min-height:46px}
+textarea{min-height:110px;resize:vertical;line-height:1.5}
+textarea.body{min-height:420px;font:15px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace}
+.row2{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:12px;scrollbar-width:none}
+.chip{flex:none;min-height:38px;border-radius:999px;font-size:14px;padding:0 14px;background:var(--zone);border-color:transparent}
+.chip span{color:var(--mute);font-weight:500}
+.chip.on{background:var(--ink);color:var(--bg)}.chip.on span{color:inherit;opacity:.7}
+.list{list-style:none;margin:14px 0 0;padding:0;border-top:1px solid var(--line)}
+.list a{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;padding:14px 4px;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none}
+.list a:hover{background:var(--zone)}
+.list strong{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.list .meta{grid-column:2;color:var(--mute);font-size:14px}
+.tag{align-self:start;font:600 12px Inter,sans-serif;padding:3px 8px;border-radius:6px;white-space:nowrap;border:1px solid var(--brand-ink);color:var(--brand-ink)}
+.k-minutes .tag,.tag.k-minutes{background:var(--brand);border-color:var(--brand);color:#fff}
+.k-signed .tag,.tag.k-signed{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.k-document .tag,.tag.k-document{border-color:var(--mute);color:var(--mute)}
+.warn{color:var(--bad)}
+.empty{padding:36px 8px;text-align:center;color:var(--mute)}
+.empty p{max-width:44ch;margin:8px auto 16px}
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:18px 0 6px}
+.tabs button{flex-direction:column;align-items:flex-start;text-align:left;min-height:76px;padding:10px 12px;background:var(--zone);border-color:transparent;font-size:14px;line-height:1.25}
+.tabs button small{font-weight:400;color:var(--mute);font-size:12px}
+.tabs button.on{background:var(--card);border-color:var(--brand);box-shadow:inset 0 0 0 1px var(--brand)}
+.panel{background:var(--zone);border-radius:14px;padding:16px;margin-top:18px}
+.filepick{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.filepick input[type=file]{display:none}
+.picked{font-size:14px;color:var(--mute);flex-basis:100%}
+.rec{background:var(--bad);border-color:var(--bad);color:#fff}
+.check{display:flex;gap:10px;align-items:flex-start;font-weight:500;margin-top:16px}
+.check input{width:22px;min-height:22px;height:22px;margin:1px 0 0;flex:none}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+.formactions{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.steps{list-style:none;margin:0;padding:0}
+.steps li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;padding:8px 0;color:var(--mute)}
+.steps .dot{width:14px;height:14px;border-radius:50%;border:2px solid var(--line);margin-top:4px}
+.steps li.on{color:var(--ink)}.steps li.on .dot{border-color:var(--brand);border-top-color:transparent;animation:spin .9s linear infinite}
+.steps li.done{color:var(--ink)}.steps li.done .dot{background:var(--brand);border-color:var(--brand)}
+.steps li.bad{color:var(--bad)}.steps li.bad .dot{background:var(--bad);border-color:var(--bad)}
+.steps small{display:block;color:var(--mute)}
+.bar{display:none;height:6px;background:var(--line);border-radius:3px;margin-top:6px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--brand);transition:width .2s}
+.live{white-space:pre-wrap;font-size:13px;color:var(--mute);max-height:140px;overflow:auto;margin:8px 0 0;background:var(--card);border-radius:8px;padding:8px 10px}
+.live:empty{display:none}
+.err{color:var(--bad);font-weight:500;margin:10px 0 0}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.steps li.on .dot{animation:none;border-top-color:var(--brand)}}
+.back{display:inline-block;margin-bottom:14px;text-decoration:none;font-weight:600}
+.meta{color:var(--mute);font-size:14px;margin:8px 0 0}
+.filebox{margin:8px 0 4px}
+.filebox audio{width:100%;margin-top:6px}
+.filebox img{max-width:100%;border-radius:10px;border:1px solid var(--line);margin-top:8px}
+.notes{background:var(--zone);border-radius:12px;padding:12px 14px;margin:14px 0;white-space:pre-wrap}
+.notes h3{margin-bottom:4px;font-size:14px;color:var(--mute)}
+.minutes{border-top:3px solid var(--brand);padding-top:18px;margin-top:18px;max-width:72ch}
+.minutes h2{font-size:26px;margin:0 0 12px}.minutes h3{font-size:19px;margin:24px 0 8px}.minutes h4{font-size:16px;margin:18px 0 6px}
+.minutes p,.minutes li{font-size:16px}
+.minutes table{border-collapse:collapse;width:100%;font-size:15px;margin:8px 0}
+.minutes th,.minutes td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}
+.minutes th{font-weight:600;background:var(--zone)}
+details.transcript{margin-top:22px;border-top:1px solid var(--line);padding-top:12px}
+details.transcript summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.ttext{white-space:pre-wrap;font-size:15px;line-height:1.6}
+.links{margin-top:18px;display:grid;gap:8px}
+.links a{display:block;padding:12px 14px;background:var(--zone);border-radius:10px;text-decoration:none;color:var(--ink)}
+.card{border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:16px}
+.card h2{font-size:19px}
+.inline{display:flex;gap:8px}.inline input{flex:1}
+.ok{color:var(--brand-ink);font-weight:500}
+.hint{color:var(--mute);font-size:14px;margin:6px 0 0}
+.center{max-width:440px;margin:0 auto}
+#toast{position:fixed;left:50%;bottom:20px;opacity:0;pointer-events:none;transform:translateX(-50%) translateY(calc(100% + 40px));background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:500;transition:transform .25s;z-index:20;max-width:calc(100vw - 32px)}
+#toast.show{opacity:1;pointer-events:auto;transform:translateX(-50%) translateY(0)}#toast.bad{background:var(--bad);color:#fff}
+#toast a{color:inherit}
+.spinner{display:flex;gap:10px;align-items:center;color:var(--mute);padding:40px 0;justify-content:center}
+.spinner:before{content:"";width:16px;height:16px;border-radius:50%;border:2px solid var(--brand);border-top-color:transparent;animation:spin .9s linear infinite}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+@media(max-width:600px){
+  .tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .row2{grid-template-columns:minmax(0,1fr)}
+  #nav{width:100%}#nav button{flex:1;padding:0 8px}
+  table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600}.stack td:empty{display:none}
+}
+@media print{
+  .strip,.noprint,#toast{display:none!important}
+  body{background:#fff;color:#000}.band{padding:0}.minutes{border:0;margin:0;padding:0;max-width:none}
+}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="strip"><a class="brand" href="#library" id="brand">Minute Book</a><nav id="nav"></nav></header>
+<main id="app"><div class="spinner">Loading…</div></main>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+(() => {
+'use strict';
+
+/* Optional: fill these two in to skip the setup screen on every device. */
+const CONFIG = { supabaseUrl: 'https://afhkgrgfpnkzuawvbdzu.supabase.co', supabaseKey: 'sb_publishable_bia3nT4cXahXKzb0t6jkaA_bQN8PqgW' };
+
+const BUCKET = 'minute-book';
+const G = 'https://generativelanguage.googleapis.com';
+const DEFAULT_GEMINI = 'gemini-3.5-flash';
+const DEFAULT_CLAUDE = 'claude-sonnet-5-5';
+const INLINE_LIMIT = 14 * 1024 * 1024;   // bigger audio goes through Gemini's Files API
+const MAX_FILE = 50 * 1024 * 1024;       // Supabase free plan upload limit
+const KINDS = { minutes: 'Minutes', signed: 'Signed document', voice: 'Voice note', document: 'Document' };
+const FILTERS = [['all', 'All'], ['minutes', 'Minutes'], ['signed', 'Signed'], ['voice', 'Voice notes'], ['document', 'Documents']];
+
+const $ = (s, r = document) => r.querySelector(s);
+const app = $('#app');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const state = { sb: null, cfg: null, user: null, records: [], settings: {}, filter: 'all', q: '', busy: false };
+
+/* ---------- small helpers ---------- */
+let toastTimer;
+function toast(html, bad) {
+  const t = $('#toast');
+  t.innerHTML = html; t.className = 'show' + (bad ? ' bad' : '');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.className = ''; }, bad ? 7000 : 4000);
+}
+const today = () => new Date().toLocaleDateString('en-CA');
+function fmtDate(d, long) {
+  if (!d) return 'No date';
+  const [y, m, day] = String(d).slice(0, 10).split('-').map(Number);
+  return new Date(y, m - 1, day).toLocaleDateString('en-ZA', long ? { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' } : { day: 'numeric', month: 'short', year: 'numeric' });
+}
+const who = r => (r.created_by_email || '').split('@')[0] || 'a member';
+function fmtSize(n) { if (!n) return ''; return n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
+const fileSafe = s => String(s || 'file').normalize('NFKD').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, ' ').slice(0, 80) || 'file';
+const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }));
+const spinner = t => `<div class="spinner">${esc(t)}</div>`;
+function cmpVer(a, b) { const pa = a.split('.').map(Number), pb = b.split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (pb[i] || 0) - (pa[i] || 0); if (d) return d; } return 0; }
+
+/* ---------- Markdown (minutes) ---------- */
+function inl(s) {
+  return s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|[^*\w])\*(?!\s)([^*]+?)\*(?!\*)/g, '$1<em>$2</em>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>');
+}
+function mdTable(rows) {
+  const cells = r => r.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim());
+  const all = rows.map(cells);
+  const sep = all.findIndex(c => c.length && c.every(x => /^:?-{2,}:?$/.test(x)));
+  const head = sep === 1 ? all[0] : null;
+  const data = all.filter((c, k) => k !== sep && !(head && k === 0));
+  return `<div class="scroll"><table class="stack">${head ? `<thead><tr>${head.map(h => `<th>${inl(h)}</th>`).join('')}</tr></thead>` : ''}<tbody>${data.map(r => `<tr>${r.map(c => `<td>${inl(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+const BLOCK = /^(#{1,4}\s|\s*\||\s*[-*•]\s+|\s*\d+[.)]\s+|\s*(-{3,}|\*{3,}|_{3,})\s*$|&gt;\s?)/;
+function md(src) {
+  const L = esc(src || '').replace(/\r/g, '').split('\n');
+  let out = '', i = 0, m;
+  while (i < L.length) {
+    const l = L[i];
+    if (!l.trim()) { i++; continue; }
+    if ((m = l.match(/^(#{1,4})\s+(.*)$/))) { const n = Math.min(m[1].length + 1, 4); out += `<h${n}>${inl(m[2])}</h${n}>`; i++; continue; }
+    if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(l)) { out += '<hr>'; i++; continue; }
+    if (/^\s*\|/.test(l)) { const rows = []; while (i < L.length && /^\s*\|/.test(L[i])) rows.push(L[i++]); out += mdTable(rows); continue; }
+    if (/^\s*[-*•]\s+/.test(l)) { let h = '<ul>'; while (i < L.length && /^\s*[-*•]\s+/.test(L[i])) h += `<li>${inl(L[i++].replace(/^\s*[-*•]\s+/, ''))}</li>`; out += h + '</ul>'; continue; }
+    if (/^\s*\d+[.)]\s+/.test(l)) { let h = '<ol>'; while (i < L.length && /^\s*\d+[.)]\s+/.test(L[i])) h += `<li>${inl(L[i++].replace(/^\s*\d+[.)]\s+/, ''))}</li>`; out += h + '</ol>'; continue; }
+    if (/^&gt;\s?/.test(l)) { const q = []; while (i < L.length && /^&gt;\s?/.test(L[i])) q.push(L[i++].replace(/^&gt;\s?/, '')); out += `<blockquote>${inl(q.join('<br>'))}</blockquote>`; continue; }
+    const p = []; while (i < L.length && L[i].trim() && !BLOCK.test(L[i])) p.push(L[i++]);
+    if (!p.length) { out += `<p>${inl(L[i++])}</p>`; continue; }
+    out += `<p>${inl(p.join('<br>'))}</p>`;
+  }
+  return out;
+}
+
+/* ---------- configuration ---------- */
+function readConfig() {
+  const m = location.hash.match(/^#connect=(.+)$/);
+  if (m) {
+    try { const c = JSON.parse(atob(decodeURIComponent(m[1]))); if (c.u && c.k) saveConfig({ supabaseUrl: c.u, supabaseKey: c.k }); } catch (e) { /* bad link */ }
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+  if (CONFIG.supabaseUrl && CONFIG.supabaseKey) return CONFIG;
+  try { const c = JSON.parse(localStorage.getItem('mb.config') || 'null'); if (c && c.supabaseUrl && c.supabaseKey) return c; } catch (e) { /* no storage */ }
+  return null;
+}
+function saveConfig(c) { try { localStorage.setItem('mb.config', JSON.stringify(c)); } catch (e) { /* no storage */ } }
+const cleanUrl = u => String(u || '').trim().replace(/\/+$/, '');
+function inviteLink() { return location.origin + location.pathname + '#connect=' + encodeURIComponent(btoa(JSON.stringify({ u: state.cfg.supabaseUrl, k: state.cfg.supabaseKey }))); }
+
+/* ---------- start-up and sign-in ---------- */
+/* The database library comes from public code servers; try several so one blocked or slow server can't stop the app. */
+const LIB_SOURCES = [
+  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
+  'https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js',
+  'https://fastly.jsdelivr.net/npm/@supabase/supabase-js@2',
+  'https://gcore.jsdelivr.net/npm/@supabase/supabase-js@2'
+];
+function loadScript(src, ms) {
+  return new Promise((ok, bad) => {
+    const s = document.createElement('script');
+    s.src = src; s.async = true;
+    const t = setTimeout(() => { s.remove(); bad(new Error('timeout')); }, ms);
+    s.onload = () => { clearTimeout(t); ok(); };
+    s.onerror = () => { clearTimeout(t); s.remove(); bad(new Error('failed')); };
+    document.head.appendChild(s);
+  });
+}
+const libReady = () => !!(window.supabase && window.supabase.createClient);
+async function loadLibrary() {
+  if (libReady()) return true;
+  for (const src of LIB_SOURCES) {
+    try { await loadScript(src, 12000); } catch (e) { /* try the next server */ }
+    if (libReady()) return true;
+  }
+  try {
+    const m = await import('https://esm.sh/@supabase/supabase-js@2');
+    if (m && m.createClient) { window.supabase = m; return true; }
+  } catch (e) { /* every source failed */ }
+  return libReady();
+}
+async function boot() {
+  app.innerHTML = spinner('Loading…');
+  if (!(await loadLibrary())) {
+    app.innerHTML = `<section class="band center"><h1>Can't reach the database</h1>
+      <p class="lede">Your phone couldn't download part of the app. Check that you're online, then try again. If it keeps happening, switch off Data Saver or any ad blocker for this site, or try Wi-Fi instead of mobile data.</p>
+      <div class="formactions"><button class="primary" id="again">Try again</button></div></section>`;
+    $('#again').onclick = () => location.reload();
+    return;
+  }
+  const cfg = readConfig();
+  if (!cfg) return viewSetup();
+  state.cfg = { supabaseUrl: cleanUrl(cfg.supabaseUrl), supabaseKey: String(cfg.supabaseKey).trim() };
+  try { state.sb = window.supabase.createClient(state.cfg.supabaseUrl, state.cfg.supabaseKey); }
+  catch (e) { return viewSetup('That project address or key is not valid: ' + e.message); }
+  state.sb.auth.onAuthStateChange((ev, session) => {
+    const u = session ? session.user : null;
+    if (ev === 'PASSWORD_RECOVERY') { state.user = u; setTimeout(viewNewPassword, 0); return; }
+    const changed = (u && u.id) !== (state.user && state.user.id);
+    state.user = u;
+    if (ev === 'INITIAL_SESSION' || changed) setTimeout(() => (u ? enter() : viewLogin()), 0);
+  });
+}
+
+async function enter() {
+  header();
+  app.innerHTML = spinner('Opening the minute book…');
+  try {
+    await Promise.all([loadSettings(), loadRecords()]);
+  } catch (e) {
+    const missing = /relation|does not exist|schema cache|42P01|PGRST20/i.test(e.message || '');
+    app.innerHTML = `<section class="band center"><h1>${missing ? 'Database not set up yet' : 'Something went wrong'}</h1>
+      <p class="lede">${missing ? 'Open your Supabase project, go to SQL Editor, paste the <b>supabase-setup.sql</b> script and press Run. Then reload this page.' : esc(e.message)}</p>
+      <div class="formactions"><button class="primary" id="retry">Try again</button><button id="out">Sign out</button></div></section>`;
+    $('#retry').onclick = enter; $('#out').onclick = signOut;
+    return;
+  }
+  render();
+}
+
+async function signOut() { await state.sb.auth.signOut(); state.records = []; state.settings = {}; }
+
+function header() {
+  const name = state.settings.group_name || 'Minute Book';
+  $('#brand').innerHTML = esc(name) + (state.settings.group_name ? '<small>Minute Book</small>' : '');
+  document.title = name;
+  const h = location.hash;
+  const on = v => (v === 'new' ? h.startsWith('#new') : v === 'settings' ? h === '#settings' : !h.startsWith('#new') && h !== '#settings') ? ' class="on"' : '';
+  $('#nav').innerHTML = state.user ? `<button data-go="library"${on('library')}>Library</button><button data-go="new"${on('new')}>+ Add</button><button data-go="settings"${on('settings')}>Settings</button>` : '';
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-go]');
+  if (!b) return;
+  e.preventDefault();
+  if (state.recording) return toast('Stop the recording first', true);
+  location.hash = '#' + b.dataset.go;
+});
+let skipRender = false;
+window.addEventListener('hashchange', () => {
+  if (skipRender) { skipRender = false; return; }
+  if (state.recording && location.hash !== state.recording) { skipRender = true; location.hash = state.recording; toast('Stop the recording first', true); return; }
+  if (state.user) render();
+});
+window.addEventListener('beforeunload', e => { if (state.busy) { e.preventDefault(); e.returnValue = ''; } });
+
+function render() {
+  header();
+  window.scrollTo(0, 0);
+  const h = location.hash.slice(1);
+  if (h.startsWith('r-')) return viewRecord(h.slice(2));
+  if (h.startsWith('new')) return viewNew(h.split('-')[1] || 'voice');
+  if (h === 'settings') return viewSettings();
+  return viewLibrary();
+}
+
+function viewSetup(err) {
+  $('#nav').innerHTML = '';
+  app.innerHTML = `<section class="band center">
+    <h1>Connect your minute book</h1>
+    <p class="lede">One-time step. Paste two values from your Supabase project (Project Settings → API). Members you invite get a link that fills these in for them.</p>
+    ${err ? `<p class="err">${esc(err)}</p>` : ''}
+    <form id="f">
+      <label for="u">Project URL</label><input id="u" placeholder="https://abcd1234.supabase.co" autocomplete="off" required>
+      <label for="k">Publishable (anon) key</label><input id="k" placeholder="sb_publishable_… or eyJ…" autocomplete="off" required>
+      <div class="formactions"><button class="primary">Save and continue</button></div>
+    </form></section>`;
+  $('#f').onsubmit = e => {
+    e.preventDefault();
+    const u = cleanUrl($('#u').value), k = $('#k').value.trim();
+    if (!/^https:\/\/.+/.test(u)) return toast('The project URL should start with https://', true);
+    saveConfig({ supabaseUrl: u, supabaseKey: k });
+    location.reload();
+  };
+}
+
+function viewLogin(msg) {
+  header();
+  app.innerHTML = `<section class="band center">
+    <h1>Sign in</h1>
+    <p class="lede">Members only. Ask the person who set up the minute book for your login.</p>
+    ${msg ? `<p class="ok">${esc(msg)}</p>` : ''}
+    <form id="f">
+      <label for="e">Email</label><input id="e" type="email" autocomplete="username" required>
+      <label for="p">Password</label><input id="p" type="password" autocomplete="current-password" required>
+      <div class="formactions"><button class="primary" id="go">Sign in</button><button type="button" id="forgot">Forgot password?</button></div>
+    </form>
+    <p class="hint">Wrong project? <a href="#" id="reset">Connect a different minute book</a></p></section>`;
+  $('#f').onsubmit = async e => {
+    e.preventDefault();
+    const b = $('#go'); b.disabled = true; b.textContent = 'Signing in…';
+    const { error } = await state.sb.auth.signInWithPassword({ email: $('#e').value.trim(), password: $('#p').value });
+    if (error) { b.disabled = false; b.textContent = 'Sign in'; toast(/invalid/i.test(error.message) ? 'Wrong email or password' : esc(error.message), true); }
+  };
+  $('#forgot').onclick = async () => {
+    const email = $('#e').value.trim();
+    if (!email) return toast('Type your email first, then tap Forgot password', true);
+    const { error } = await state.sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+    toast(error ? esc(error.message) : 'Check your email for a reset link', !!error);
+  };
+  $('#reset').onclick = e => { e.preventDefault(); try { localStorage.removeItem('mb.config'); } catch (x) { /* */ } viewSetup(); };
+}
+
+function viewNewPassword() {
+  $('#nav').innerHTML = '';
+  app.innerHTML = `<section class="band center"><h1>Choose a new password</h1>
+    <form id="f"><label for="p">New password <small>at least 8 characters</small></label><input id="p" type="password" minlength="8" autocomplete="new-password" required>
+    <div class="formactions"><button class="primary">Save password</button></div></form></section>`;
+  $('#f').onsubmit = async e => {
+    e.preventDefault();
+    const { error } = await state.sb.auth.updateUser({ password: $('#p').value });
+    if (error) return toast(esc(error.message), true);
+    toast('Password saved');
+    location.hash = '#library'; enter();
+  };
+}
+
+/* ---------- data ---------- */
+async function loadRecords() {
+  const { data, error } = await state.sb.from('records').select('*')
+    .order('record_date', { ascending: false, nullsFirst: false }).order('created_at', { ascending: false }).limit(2000);
+  if (error) throw new Error(error.message + (error.code ? ' (' + error.code + ')' : ''));
+  state.records = data || [];
+}
+async function loadSettings() {
+  const { data, error } = await state.sb.from('settings').select('key,value');
+  if (error) throw new Error(error.message + (error.code ? ' (' + error.code + ')' : ''));
+  state.settings = Object.fromEntries((data || []).map(r => [r.key, r.value || '']));
+}
+async function saveSettings(obj) {
+  const rows = Object.entries(obj).map(([key, value]) => ({ key, value: value == null ? '' : String(value), updated_at: new Date().toISOString() }));
+  const { error } = await state.sb.from('settings').upsert(rows);
+  if (error) throw new Error(error.message);
+  Object.assign(state.settings, obj);
+}
+async function insertRecord(row) {
+  const { data, error } = await state.sb.from('records').insert(row).select().single();
+  if (error) throw new Error('Could not save: ' + error.message);
+  state.records.unshift(data);
+  return data;
+}
+async function updateRecord(id, patch) {
+  const { data, error } = await state.sb.from('records').update(patch).eq('id', id).select().single();
+  if (error) throw new Error('Could not save: ' + error.message);
+  const i = state.records.findIndex(r => r.id === id);
+  if (i >= 0) state.records[i] = data; else state.records.unshift(data);
+  return data;
+}
+async function deleteRecord(r) {
+  if (r.file_path) await state.sb.storage.from(BUCKET).remove([r.file_path]);
+  const { error } = await state.sb.from('records').delete().eq('id', r.id);
+  if (error) throw new Error(error.message);
+  state.records = state.records.filter(x => x.id !== r.id);
+  state.records.forEach(x => { if (x.source_id === r.id) x.source_id = null; });
+}
+
+function uploadFile(file, onProgress) {
+  const name = file.name || 'file';
+  const ext = ((name.match(/\.([a-z0-9]{1,8})$/i) || [])[1] || 'bin').toLowerCase();
+  const base = name.replace(/\.[^.]+$/, '').normalize('NFKD').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'file';
+  const path = `${today().slice(0, 7)}/${uuid()}-${base}.${ext}`;
+  return new Promise((resolve, reject) => {
+    state.sb.auth.getSession().then(({ data }) => {
+      const token = data.session && data.session.access_token;
+      if (!token) return reject(new Error('You were signed out. Sign in again.'));
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', `${state.cfg.supabaseUrl}/storage/v1/object/${BUCKET}/${path.split('/').map(encodeURIComponent).join('/')}`);
+      xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+      xhr.setRequestHeader('apikey', state.cfg.supabaseKey);
+      xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+      xhr.setRequestHeader('x-upsert', 'false');
+      xhr.upload.onprogress = e => { if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total); };
+      xhr.onload = () => {
+        if (xhr.status < 300) return resolve(path);
+        let msg = 'Upload failed (' + xhr.status + ')';
+        try { const j = JSON.parse(xhr.responseText); msg = j.message || j.error || msg; } catch (e) { /* */ }
+        if (xhr.status === 413 || /too large|exceeded the maximum/i.test(msg)) msg = 'The file is bigger than your storage upload limit (50 MB on the free plan).';
+        reject(new Error(msg));
+      };
+      xhr.onerror = () => reject(new Error('Upload failed. Check your connection and try again.'));
+      xhr.send(file);
+    }, reject);
+  });
+}
+async function signedUrl(path, downloadName) {
+  const { data, error } = await state.sb.storage.from(BUCKET).createSignedUrl(path, 3600, downloadName ? { download: downloadName } : undefined);
+  if (error) throw new Error(error.message);
+  return data.signedUrl;
+}
+
+/* ---------- Gemini: transcription ---------- */
+function audioMime(name, type) {
+  const ext = ((String(name).match(/\.([a-z0-9]+)$/i) || [])[1] || '').toLowerCase();
+  const byExt = { mp3: 'audio/mp3', mpeg: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/m4a', mp4: 'audio/m4a', aac: 'audio/aac', ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/ogg', flac: 'audio/flac', webm: 'audio/webm', weba: 'audio/webm', aif: 'audio/aiff', aiff: 'audio/aiff' };
+  if (byExt[ext]) return byExt[ext];
+  const t = String(type || '').split(';')[0].trim().toLowerCase();
+  const byType = { 'audio/mpeg': 'audio/mp3', 'audio/mp3': 'audio/mp3', 'audio/x-m4a': 'audio/m4a', 'audio/m4a': 'audio/m4a', 'audio/mp4': 'audio/m4a', 'video/mp4': 'audio/m4a', 'audio/aac': 'audio/aac', 'audio/x-wav': 'audio/wav', 'audio/wave': 'audio/wav', 'audio/wav': 'audio/wav', 'audio/webm': 'audio/webm', 'video/webm': 'audio/webm', 'audio/ogg': 'audio/ogg', 'audio/opus': 'audio/ogg', 'audio/flac': 'audio/flac', 'audio/x-flac': 'audio/flac' };
+  return byType[t] || null;
+}
+const gemKey = () => (state.settings.gemini_key || '').trim();
+const gemModel = () => (state.settings.gemini_model || '').trim() || DEFAULT_GEMINI;
+async function gErr(res) {
+  let msg = '';
+  try { const j = await res.json(); msg = (j.error && j.error.message) || ''; } catch (e) { /* */ }
+  if (res.status === 429) return 'Gemini is busy or your free limit was reached. Wait a minute and try again.';
+  if (/API key not valid|API_KEY_INVALID/i.test(msg)) return 'Google rejected the Gemini key. Copy it again from AI Studio and paste it with no spaces. (' + msg + ')';
+  if (res.status === 401 || res.status === 403) return 'Google refused the Gemini key (' + res.status + '): ' + (msg || 'no details');
+  if (res.status === 404) return `Gemini model "${gemModel()}" was not found. Open Settings and press Check next to the Gemini key.`;
+  return 'Gemini error ' + res.status + (msg ? ': ' + msg : '');
+}
+function blobToBase64(blob) {
+  return new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = () => bad(r.error); r.readAsDataURL(blob); });
+}
+function xhrPost(url, headers, body, onProgress) {
+  return new Promise((ok, bad) => {
+    const x = new XMLHttpRequest();
+    x.open('POST', url);
+    Object.entries(headers).forEach(([k, v]) => x.setRequestHeader(k, v));
+    x.upload.onprogress = e => { if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total); };
+    x.onload = () => ok(x);
+    x.onerror = () => bad(new Error('Could not send the audio to Gemini. Check your connection.'));
+    x.send(body);
+  });
+}
+async function geminiUpload(blob, mime, displayName, onProgress) {
+  const key = gemKey();
+  // 1) resumable upload (Google's documented way)
+  const start = await fetch(`${G}/upload/v1beta/files`, {
+    method: 'POST',
+    headers: { 'x-goog-api-key': key, 'X-Goog-Upload-Protocol': 'resumable', 'X-Goog-Upload-Command': 'start', 'X-Goog-Upload-Header-Content-Length': String(blob.size), 'X-Goog-Upload-Header-Content-Type': mime, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ file: { display_name: displayName.slice(0, 100) } })
+  }).catch(() => null);
+  if (start && !start.ok) throw new Error(await gErr(start));
+  const upUrl = start && start.headers.get('x-goog-upload-url');
+  let x;
+  if (upUrl) {
+    x = await xhrPost(upUrl, { 'X-Goog-Upload-Offset': '0', 'X-Goog-Upload-Command': 'upload, finalize' }, blob, onProgress);
+  } else {
+    // 2) fallback: multipart upload in one request
+    const b = 'mb' + uuid().replace(/-/g, '');
+    const body = new Blob([`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ file: { display_name: displayName.slice(0, 100) } })}\r\n--${b}\r\nContent-Type: ${mime}\r\n\r\n`, blob, `\r\n--${b}--\r\n`]);
+    x = await xhrPost(`${G}/upload/v1beta/files?uploadType=multipart`, { 'x-goog-api-key': key, 'Content-Type': `multipart/related; boundary=${b}` }, body, onProgress);
+  }
+  let j = {};
+  try { j = JSON.parse(x.responseText); } catch (e) { /* */ }
+  if (x.status >= 300 || !j.file) throw new Error('Gemini did not accept the audio' + (j.error ? ': ' + j.error.message : ' (' + x.status + ')'));
+  let f = j.file;
+  for (let i = 0; f.state === 'PROCESSING' && i < 90; i++) {
+    await new Promise(r => setTimeout(r, 2000));
+    const r = await fetch(`${G}/v1beta/${f.name}`, { headers: { 'x-goog-api-key': key } });
+    if (r.ok) f = await r.json();
+  }
+  if (f.state === 'FAILED') throw new Error('Gemini could not read this audio file.');
+  return f;
+}
+async function geminiStream(body, onText) {
+  const url = `${G}/v1beta/models/${encodeURIComponent(gemModel())}:streamGenerateContent?alt=sse`;
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': gemKey() }, body: JSON.stringify(body) });
+  if (!res.ok) throw new Error(await gErr(res));
+  const reader = res.body.getReader(), dec = new TextDecoder();
+  let buf = '', out = '', finish = '';
+  const handle = line => {
+    line = line.trim();
+    if (!line.startsWith('data:')) return;
+    const json = line.slice(5).trim();
+    if (!json || json === '[DONE]') return;
+    let j; try { j = JSON.parse(json); } catch (e) { return; }
+    if (j.error) throw new Error('Gemini error: ' + j.error.message);
+    if (j.promptFeedback && j.promptFeedback.blockReason) throw new Error('Gemini refused this audio (' + j.promptFeedback.blockReason + ').');
+    const c = (j.candidates || [])[0];
+    if (!c) return;
+    const t = ((c.content && c.content.parts) || []).filter(p => !p.thought).map(p => p.text || '').join('');
+    if (t) { out += t; if (onText) onText(out); }
+    if (c.finishReason) finish = c.finishReason;
+  };
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) { handle(buf.slice(0, i)); buf = buf.slice(i + 1); }
+  }
+  if (buf) handle(buf);
+  if (!out.trim()) throw new Error('Gemini returned no text' + (finish ? ' (' + finish + ')' : '') + '.');
+  return { text: out.trim(), finish };
+}
+function transcriptPrompt(context) {
+  return `Transcribe this recording of a group meeting in full.
+- Write down everything that is said, in order. Leave out filler sounds (um, uh) but keep every point, number, amount, date and name.
+- People may switch between English and South African languages such as Setswana, Sepedi, isiZulu, Sesotho or Afrikaans. Write each part in the language spoken, and after any part that is not in English add an English translation in square brackets.
+- Start each speaker's turn on a new line as "Speaker 1:", "Speaker 2:" and so on. If people address someone by name, use that name instead.
+- Put an approximate timestamp like [12:30] at the start of each speaker's turn.
+- Write [inaudible] where words cannot be made out.
+- Output only the transcript, with no introduction or summary.${context ? '\n\nContext from the group (attendees, agenda): ' + context : ''}`;
+}
+async function transcribe(blob, name, type, context, ui) {
+  if (!gemKey()) throw new Error('Add a Gemini API key in Settings first.');
+  const mime = audioMime(name, type);
+  if (!mime) throw new Error('Gemini cannot read this audio format. Use mp3, m4a, ogg/opus, wav, aac, flac or webm.');
+  let part;
+  if (blob.size <= INLINE_LIMIT) {
+    ui.note('Preparing the audio…');
+    part = { inline_data: { mime_type: mime, data: await blobToBase64(blob) } };
+  } else {
+    ui.note('Sending the audio to Gemini…');
+    const f = await geminiUpload(blob, mime, name, p => ui.progress(p));
+    part = { file_data: { mime_type: f.mimeType || mime, file_uri: f.uri } };
+  }
+  ui.note('Gemini is listening. Long meetings take a minute or two…');
+  const r = await geminiStream({
+    contents: [{ role: 'user', parts: [part, { text: transcriptPrompt(context) }] }],
+    generationConfig: { temperature: 0.2 }
+  }, text => ui.live(text));
+  return r.finish === 'MAX_TOKENS' ? r.text + '\n\n[Transcript stopped early: the recording was too long for one pass.]' : r.text;
+}
+
+/* ---------- Claude (or Gemini): minutes ---------- */
+const claudeKey = () => (state.settings.anthropic_key || '').trim();
+const claudeModel = () => (state.settings.claude_model || '').trim() || DEFAULT_CLAUDE;
+const aHeaders = key => ({ 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true', 'content-type': 'application/json' });
+async function aErr(res) {
+  let msg = '';
+  try { const j = await res.json(); msg = (j.error && j.error.message) || ''; } catch (e) { /* */ }
+  if (res.status === 401) return 'The Claude (Anthropic) key in Settings is not valid.';
+  if (res.status === 400 && /credit|balance/i.test(msg)) return 'Your Anthropic account has no credit left. Top up at console.anthropic.com, or remove the Claude key to let Gemini write minutes.';
+  if (res.status === 404) return `Claude model "${claudeModel()}" was not found. Open Settings and press Check next to the Claude key.`;
+  return 'Claude error ' + res.status + (msg ? ': ' + msg : '');
+}
+function minutesPrompt({ title, date, context, transcript }) {
+  const s = state.settings, group = s.group_name || 'the group';
+  return `Write the official minutes of this meeting of ${group}.
+
+Meeting title: ${title}
+Meeting date: ${date ? fmtDate(date, true) : 'not stated'}
+${context ? `Notes from the member who uploaded the recording (attendees, agenda, context):\n${context}\n` : ''}${s.minutes_style ? `House style from the group:\n${s.minutes_style}\n` : ''}
+Write the minutes in ${s.minutes_language || 'English'}, as Markdown, with this structure:
+# ${title}
+**Date:** … · **Chairperson:** (if identifiable) · **Recorded by:** Minute Book (AI draft, check before approval)
+**Present:** names you can identify from the recording or the notes, otherwise "Not recorded"
+**Apologies:** if mentioned
+## 1. Opening
+## 2. …one numbered section per agenda item or topic discussed: a short summary of the discussion, and any decision as **Decision:** …
+## Resolutions
+A numbered list of every decision taken.
+## Action items
+A table with the columns: # | Action | Responsible | Due date
+## Next meeting
+## Closure
+
+Rules:
+- Record only what the transcript supports. Never invent names, amounts, dates or decisions; write "Not stated" where something is missing.
+- Keep figures, amounts (for example R25 000) and dates exactly as spoken.
+- If speakers are only labelled "Speaker 1" and so on, call them that unless the notes or the transcript reveal their names.
+- Summarise; do not copy the transcript. Formal, neutral tone.
+- Output only the minutes.
+
+TRANSCRIPT:
+${transcript}`;
+}
+async function writeMinutes(args) {
+  const prompt = minutesPrompt(args);
+  const system = 'You are the company secretary. You turn meeting transcripts into accurate, well-structured formal minutes.';
+  if (claudeKey()) {
+    let res;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST', headers: aHeaders(claudeKey()),
+        body: JSON.stringify({ model: claudeModel(), max_tokens: 8000, system, messages: [{ role: 'user', content: prompt }] })
+      });
+      if (res.ok || ![429, 500, 502, 503, 529].includes(res.status)) break;
+      await new Promise(r => setTimeout(r, 4000));
+    }
+    if (!res.ok) throw new Error(await aErr(res));
+    const j = await res.json();
+    const text = (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('').trim();
+    if (!text) throw new Error('Claude returned no text.');
+    return text;
+  }
+  if (!gemKey()) throw new Error('Add a Claude or Gemini key in Settings to write minutes.');
+  const r = await geminiStream({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature: 0.3 } });
+  return r.text;
+}
+const writerName = () => (claudeKey() ? 'Claude' : 'Gemini');
+
+/* ---------- progress panel ---------- */
+function steps(el, labels) {
+  el.innerHTML = `<ol class="steps">${labels.map((l, k) => `<li data-k="${k}"><span class="dot"></span><div><b>${esc(l)}</b><small></small><div class="bar"><i></i></div><pre class="live"></pre></div></li>`).join('')}</ol><p class="err" hidden></p>`;
+  const li = k => el.querySelector(`li[data-k="${k}"]`);
+  let cur = 0;
+  const api = {
+    on(k) { cur = k; li(k).className = 'on'; },
+    done(k) { const n = li(k); n.className = 'done'; n.querySelector('small').textContent = ''; n.querySelector('.bar').style.display = 'none'; n.querySelector('.live').textContent = ''; },
+    note(t) { li(cur).querySelector('small').textContent = t; },
+    progress(p) { const n = li(cur), b = n.querySelector('.bar'); b.style.display = 'block'; b.firstChild.style.width = Math.round(p * 100) + '%'; n.querySelector('small').textContent = 'Sending… ' + Math.round(p * 100) + '%'; },
+    live(text) { const n = li(cur); n.querySelector('small').textContent = text.split(/\s+/).length + ' words so far'; const pre = n.querySelector('.live'); pre.textContent = text.slice(-600); pre.scrollTop = pre.scrollHeight; },
+    fail(msg) { const n = li(cur); if (n) n.className = 'bad'; const p = el.querySelector('.err'); p.hidden = false; p.textContent = msg; }
+  };
+  return api;
+}
+
+/* ---------- views: library ---------- */
+const count = k => (k === 'all' ? state.records.length : state.records.filter(r => r.kind === k).length);
+function filtered() {
+  const q = state.q.trim().toLowerCase();
+  return state.records.filter(r => (state.filter === 'all' || r.kind === state.filter) &&
+    (!q || [r.title, r.notes, r.body, r.transcript, r.file_name, r.created_by_email].some(v => v && String(v).toLowerCase().includes(q))));
+}
+function statusText(r) {
+  if (r.kind !== 'voice') return '';
+  const s = r.status || '';
+  if (s.startsWith('failed')) return ' · <span class="warn">failed, open to retry</span>';
+  return ' · ' + ({ uploaded: 'not transcribed yet', transcribing: 'transcribing…', transcribed: 'transcribed', minuted: 'minutes written' }[s] || 'saved');
+}
+function rowHtml(r) {
+  return `<li><a href="#r-${r.id}" class="k-${r.kind}"><span class="tag">${KINDS[r.kind]}</span><strong>${esc(r.title)}</strong>
+    <span class="meta">${fmtDate(r.record_date)} · ${esc(who(r))}${r.file_size ? ' · ' + fmtSize(r.file_size) : ''}${statusText(r)}</span></a></li>`;
+}
+function viewLibrary() {
+  app.innerHTML = `<section class="band">
+    <div class="titlerow"><div><h1>Library</h1><p class="lede">Minutes, signed documents and voice notes, kept in one place for every member.</p></div>
+    <button id="refresh" aria-label="Refresh">↻</button></div>
+    <div class="chips">${FILTERS.map(([k, l]) => `<button class="chip${state.filter === k ? ' on' : ''}" data-f="${k}">${l} <span>${count(k)}</span></button>`).join('')}</div>
+    <input id="q" type="search" placeholder="Search titles, minutes and transcripts" value="${esc(state.q)}" aria-label="Search">
+    <ul class="list" id="list"></ul></section>`;
+  drawList();
+  app.querySelectorAll('[data-f]').forEach(b => { b.onclick = () => { state.filter = b.dataset.f; viewLibrary(); }; });
+  $('#q').oninput = e => { state.q = e.target.value; drawList(); };
+  $('#refresh').onclick = async () => { app.querySelector('#list').innerHTML = spinner('Refreshing…'); try { await loadRecords(); } catch (e) { toast(esc(e.message), true); } viewLibrary(); };
+}
+function drawList() {
+  const rows = filtered(), el = $('#list');
+  if (rows.length) { el.innerHTML = rows.map(rowHtml).join(''); return; }
+  el.innerHTML = state.records.length
+    ? `<li class="empty">Nothing matches that search or filter.</li>`
+    : `<li class="empty"><h2>Nothing saved yet</h2><p>Upload a voice note from your last meeting and the minutes are written for you, or file a signed document.</p><a class="btn primary" href="#new-voice">Add a voice note</a></li>`;
+}
+
+/* ---------- views: add ---------- */
+const NEW_TABS = [
+  ['voice', 'Voice note → minutes', ''],
+  ['signed', 'Signed document', 'Contracts, resolutions, forms'],
+  ['document', 'Other document', 'Any file you want to keep'],
+  ['minutes', 'Type minutes', 'Write or paste minutes yourself']
+];
+function viewNew(kind) {
+  if (!KINDS[kind]) kind = 'voice';
+  const isVoice = kind === 'voice', isTyped = kind === 'minutes';
+  app.innerHTML = `<section class="band">
+    <h1>Add to the minute book</h1>
+    <div class="tabs">${NEW_TABS.map(([k, t, s]) => `<button type="button" data-k="${k}" class="${k === kind ? 'on' : ''}">${t}<small>${k === 'voice' ? 'Gemini transcribes, ' + writerName() + ' writes the minutes' : s}</small></button>`).join('')}</div>
+    <form id="f">
+      ${isTyped ? '' : `<label>${isVoice ? 'Voice note' : 'File'} <small>${isVoice ? 'WhatsApp voice notes, m4a, mp3, ogg/opus, wav' : 'PDF, photo, Word, anything'} · up to 50 MB</small></label>
+      <div class="filepick"><input type="file" id="file" ${isVoice ? 'accept="audio/*,.opus,.m4a,.ogg,.oga,.mp3,.wav,.aac,.flac,.webm"' : ''}>
+        <button type="button" class="primary" id="pick">Choose ${isVoice ? 'voice note' : 'file'}</button>
+        ${isVoice ? '<button type="button" id="rec">● Record now</button>' : ''}
+        <span class="picked" id="picked">No file chosen</span></div>`}
+      <div class="row2">
+        <div><label for="t">Title</label><input id="t" required placeholder="${isVoice || isTyped ? 'e.g. Monthly members meeting' : 'e.g. Shareholders agreement, signed'}"></div>
+        <div><label for="d">${isVoice || isTyped ? 'Meeting date' : 'Date signed / dated'}</label><input id="d" type="date" value="${today()}"></div>
+      </div>
+      ${isTyped ? `<label for="b">Minutes <small>headings with #, lists with -</small></label><textarea id="b" class="body" required placeholder="# Monthly members meeting&#10;**Present:** …&#10;## 1. Opening&#10;…"></textarea>` : ''}
+      <label for="n">${isVoice ? 'Who attended, agenda, anything the AI should know' : 'Notes'} <small>optional</small></label>
+      <textarea id="n" placeholder="${isVoice ? 'e.g. Present: Ofentse, Lerato, Thabo. Agenda: budget, new equipment, MerSETA visit.' : 'e.g. Signed by all five members on the day.'}"></textarea>
+      ${isVoice ? `<label class="check"><input type="checkbox" id="auto" checked> Write the minutes automatically once the transcript is ready</label>` : ''}
+      <div class="formactions"><button class="primary" id="save">${isVoice ? 'Save and make minutes' : 'Save'}</button><a class="btn" href="#library">Cancel</a></div>
+    </form>
+    <div class="panel" id="prog" hidden></div></section>`;
+
+  app.querySelectorAll('.tabs [data-k]').forEach(b => { b.onclick = () => { if (!state.busy) location.hash = '#new-' + b.dataset.k; }; });
+  let file = null, stopRec = null;
+  const setFile = f => {
+    file = f;
+    $('#picked').textContent = f ? `${f.name} · ${fmtSize(f.size)}${f.size > MAX_FILE ? ' (too big, 50 MB max)' : ''}` : 'No file chosen';
+    if (f && !$('#t').value) $('#t').value = isVoice ? 'Meeting minutes, ' + fmtDate($('#d').value) : f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
+  };
+  if (!isTyped) {
+    $('#pick').onclick = () => $('#file').click();
+    $('#file').onchange = e => setFile(e.target.files[0] || null);
+  }
+  if (isVoice) {
+    $('#rec').onclick = async () => {
+      if (stopRec) { stopRec(); stopRec = null; return; }
+      stopRec = await startRecording($('#rec'), f => { setFile(f); $('#rec').className = ''; $('#rec').textContent = '● Record again'; });
+    };
+  }
+  $('#f').onsubmit = async e => {
+    e.preventDefault();
+    if (state.busy) return;
+    if (stopRec) return toast('Stop the recording first', true);
+    const title = $('#t').value.trim(), date = $('#d').value || null, notes = $('#n').value.trim();
+    if (!title) return toast('Give it a title', true);
+    if (!isTyped && !file) return toast('Choose a file first', true);
+    if (file && file.size > MAX_FILE) return toast('That file is over 50 MB. Supabase’s free plan can’t store it.', true);
+    if (isVoice && !audioMime(file.name, file.type)) return toast('That doesn’t look like an audio format Gemini can read (mp3, m4a, ogg/opus, wav, aac, flac, webm).', true);
+    $('#save').disabled = true;
+    if (isVoice) return runVoice({ file, title, date, context: notes, auto: $('#auto').checked });
+    if (isTyped) return runSimple({ kind, title, date, notes, body: $('#b').value });
+    return runSimple({ kind, title, date, notes, file });
+  };
+}
+
+async function runSimple({ kind, title, date, notes, body, file }) {
+  state.busy = true;
+  const prog = $('#prog'); prog.hidden = false;
+  const ui = steps(prog, [file ? 'Upload the file' : 'Save the minutes', 'Saved']);
+  try {
+    ui.on(0);
+    let fileCols = {};
+    if (file) {
+      const path = await uploadFile(file, p => ui.progress(p));
+      fileCols = { file_path: path, file_name: file.name, file_type: file.type || null, file_size: file.size };
+    }
+    const r = await insertRecord({ kind, title, record_date: date, notes: notes || null, body: body || null, ...fileCols });
+    ui.done(0); ui.done(1);
+    state.busy = false;
+    toast('Saved');
+    location.hash = '#r-' + r.id;
+  } catch (e) {
+    ui.fail(e.message); state.busy = false; const s = $('#save'); if (s) s.disabled = false;
+  }
+}
+
+async function runVoice({ file, title, date, context, auto }) {
+  state.busy = true;
+  const prog = $('#prog'); prog.hidden = false;
+  const ui = steps(prog, ['Upload the voice note', 'Transcribe with Gemini', `Write the minutes with ${writerName()}`, 'Saved to the library']);
+  if (!auto) prog.querySelector('li[data-k="2"]').remove();
+  let rec = null;
+  try {
+    ui.on(0);
+    const path = await uploadFile(file, p => ui.progress(p));
+    rec = await insertRecord({ kind: 'voice', title, record_date: date, notes: context || null, status: 'uploaded', file_path: path, file_name: file.name, file_type: file.type || audioMime(file.name, file.type), file_size: file.size });
+    ui.done(0);
+    ui.on(1);
+    await updateRecord(rec.id, { status: 'transcribing' });
+    const transcript = await transcribe(file, file.name, file.type, context, ui);
+    rec = await updateRecord(rec.id, { transcript, status: 'transcribed' });
+    ui.done(1);
+    let target = rec;
+    if (auto) {
+      ui.on(2); ui.note(`${writerName()} is writing the minutes…`);
+      const body = await writeMinutes({ title, date, context, transcript });
+      target = await insertRecord({ kind: 'minutes', title, record_date: date, body, source_id: rec.id });
+      await updateRecord(rec.id, { status: 'minuted' });
+      ui.done(2);
+    }
+    ui.on(3); ui.done(3);
+    state.busy = false;
+    toast(auto ? 'Minutes ready. Check them before you approve them.' : 'Transcript ready');
+    location.hash = '#r-' + target.id;
+  } catch (e) {
+    state.busy = false;
+    ui.fail(e.message + (rec ? ' The voice note is saved; open it from the Library to try again.' : ''));
+    if (rec) updateRecord(rec.id, { status: 'failed: ' + e.message.slice(0, 200) }).catch(() => {});
+    const s = $('#save'); if (s && !rec) s.disabled = false;
+  }
+}
+
+async function startRecording(btn, onFile) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { toast('This browser can’t record. Record on your phone and upload the file instead.', true); return null; }
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+  catch (e) { toast('Microphone access was refused', true); return null; }
+  const mime = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/webm'].find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
+  const rec = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 32000 } : undefined);
+  const chunks = [];
+  rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  let lock = null;
+  try { if (navigator.wakeLock) lock = await navigator.wakeLock.request('screen'); } catch (e) { /* screen may sleep */ }
+  const t0 = Date.now();
+  const tick = () => { const s = Math.floor((Date.now() - t0) / 1000); btn.textContent = `■ Stop  ${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+  btn.className = 'rec'; tick();
+  const timer = setInterval(tick, 500);
+  state.busy = true; state.recording = location.hash || '#new';
+  rec.onstop = () => {
+    clearInterval(timer); state.busy = false; state.recording = null;
+    stream.getTracks().forEach(t => t.stop());
+    if (lock && lock.release) lock.release().catch(() => {});
+    const type = (rec.mimeType || mime || 'audio/webm').split(';')[0];
+    const ext = type.includes('mp4') ? 'm4a' : type.includes('ogg') ? 'ogg' : 'webm';
+    const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
+    onFile(new File(chunks, `recording-${stamp}.${ext}`, { type }));
+  };
+  rec.start(1000);
+  toast('Recording. Keep this screen open until the meeting ends.');
+  return () => rec.stop();
+}
+
+/* ---------- views: one record ---------- */
+async function viewRecord(id) {
+  let r = state.records.find(x => x.id === id);
+  if (!r) {
+    app.innerHTML = spinner('Loading…');
+    const { data } = await state.sb.from('records').select('*').eq('id', id).maybeSingle();
+    if (!data) { app.innerHTML = `<section class="band"><a class="back" href="#library">← Library</a><h1>Not found</h1><p class="lede">This item was deleted or the link is wrong.</p></section>`; return; }
+    r = data; state.records.unshift(r);
+  }
+  const src = r.source_id && state.records.find(x => x.id === r.source_id);
+  const kids = state.records.filter(x => x.source_id === r.id);
+  const isVoice = r.kind === 'voice', isMin = r.kind === 'minutes';
+  const failed = isVoice && String(r.status || '').startsWith('failed');
+  app.innerHTML = `<section class="band">
+    <a class="back noprint" href="#library">← Library</a>
+    <div class="noprint"><span class="tag k-${r.kind}">${KINDS[r.kind]}</span></div>
+    <div id="head"><h1 class="noprint" style="margin-top:10px">${esc(r.title)}</h1>
+    <p class="meta noprint">${fmtDate(r.record_date, true)} · added by ${esc(who(r))}${isMin && r.updated_at && r.updated_at.slice(0, 16) !== r.created_at.slice(0, 16) ? ' · edited ' + fmtDate(r.updated_at.slice(0, 10)) : ''}</p></div>
+    <div class="actions noprint">
+      ${isMin ? `<button class="primary" id="editbody">Edit minutes</button><button id="copy">Copy</button><button id="doc">Download Word</button><button id="print">Print / PDF</button>` : ''}
+      ${isVoice ? `<button class="primary" id="tx">${r.transcript ? 'Transcribe again' : 'Transcribe'}</button>${r.transcript ? `<button id="mk">${kids.length ? 'Write new minutes' : 'Write the minutes'}</button>` : ''}` : ''}
+      <button id="edit">Edit details</button><button class="danger" id="del">Delete</button>
+    </div>
+    ${failed ? `<p class="err noprint">Last attempt failed: ${esc(r.status.replace(/^failed:\s*/, ''))}</p>` : ''}
+    <div class="panel noprint" id="prog" hidden></div>
+    ${r.file_path ? `<div class="filebox noprint" id="filebox"><span class="hint">Loading the file…</span></div>` : ''}
+    ${r.notes ? `<div class="notes noprint"><h3>${isVoice ? 'Context given' : 'Notes'}</h3>${esc(r.notes)}</div>` : ''}
+    ${isMin ? `<article class="minutes" id="body">${r.body ? md(r.body) : '<p class="hint">No text yet. Tap Edit minutes.</p>'}</article>` : ''}
+    ${isVoice && r.transcript ? `<details class="transcript noprint" ${kids.length ? '' : 'open'}><summary>Transcript (${r.transcript.split(/\s+/).length} words)</summary><div class="ttext">${esc(r.transcript)}</div></details>` : ''}
+    ${isMin && src && src.transcript ? `<details class="transcript noprint"><summary>Transcript of the recording</summary><div class="ttext">${esc(src.transcript)}</div></details>` : ''}
+    <div class="links noprint">
+      ${src ? `<a href="#r-${src.id}">From voice note: <b>${esc(src.title)}</b></a>` : ''}
+      ${kids.map(k => `<a href="#r-${k.id}">Minutes: <b>${esc(k.title)}</b> · ${fmtDate(k.record_date)}</a>`).join('')}
+    </div></section>`;
+
+  if (r.file_path) {
+    try {
+      const view = await signedUrl(r.file_path), dl = await signedUrl(r.file_path, r.file_name || 'file');
+      const t = String(r.file_type || '');
+      const box = $('#filebox');
+      if (!box) return;
+      box.innerHTML = `<div class="actions" style="margin:0"><a class="btn" href="${esc(view)}" target="_blank" rel="noopener">Open ${esc(r.file_name || 'file')}</a><a class="btn" href="${esc(dl)}">Download</a></div>
+        ${t.startsWith('image/') ? `<img src="${esc(view)}" alt="${esc(r.title)}">` : ''}${isVoice || t.startsWith('audio/') ? `<audio controls preload="metadata" src="${esc(view)}"></audio>` : ''}
+        <p class="hint">${esc(r.file_name || '')} · ${fmtSize(r.file_size)}</p>`;
+    } catch (e) { const box = $('#filebox'); if (box) box.innerHTML = `<p class="err">Could not open the file: ${esc(e.message)}</p>`; }
+  }
+
+  $('#edit').onclick = () => editDetails(r);
+  $('#del').onclick = async () => {
+    if (!confirm(`Delete "${r.title}"${r.file_path ? ' and its file' : ''}? This can’t be undone.`)) return;
+    try { await deleteRecord(r); toast('Deleted'); location.hash = '#library'; } catch (e) { toast(esc(e.message), true); }
+  };
+  if (isMin) {
+    $('#editbody').onclick = () => editBody(r);
+    $('#copy').onclick = () => navigator.clipboard.writeText(r.body || '').then(() => toast('Copied'), () => toast('Copy failed', true));
+    $('#doc').onclick = () => downloadDoc(r);
+    $('#print').onclick = () => window.print();
+  }
+  if (isVoice) {
+    $('#tx').onclick = () => retranscribe(r);
+    if ($('#mk')) $('#mk').onclick = () => remakeMinutes(r);
+  }
+}
+
+function lockActions() { app.querySelectorAll('.actions button').forEach(b => { b.disabled = true; }); }
+
+async function retranscribe(r) {
+  if (state.busy) return;
+  state.busy = true; lockActions();
+  const prog = $('#prog'); prog.hidden = false;
+  const ui = steps(prog, ['Fetch the voice note', 'Transcribe with Gemini', `Write the minutes with ${writerName()}`]);
+  try {
+    ui.on(0);
+    const { data: blob, error } = await state.sb.storage.from(BUCKET).download(r.file_path);
+    if (error) throw new Error('Could not fetch the recording: ' + error.message);
+    ui.done(0); ui.on(1);
+    await updateRecord(r.id, { status: 'transcribing' });
+    const transcript = await transcribe(blob, r.file_name || 'audio', r.file_type || blob.type, r.notes, ui);
+    r = await updateRecord(r.id, { transcript, status: 'transcribed' });
+    ui.done(1); ui.on(2); ui.note(`${writerName()} is writing the minutes…`);
+    const body = await writeMinutes({ title: r.title, date: r.record_date, context: r.notes, transcript });
+    const m = await insertRecord({ kind: 'minutes', title: r.title, record_date: r.record_date, body, source_id: r.id });
+    await updateRecord(r.id, { status: 'minuted' });
+    ui.done(2); state.busy = false;
+    toast('Minutes ready. Check them before you approve them.');
+    location.hash = '#r-' + m.id;
+  } catch (e) {
+    state.busy = false; ui.fail(e.message);
+    updateRecord(r.id, { status: 'failed: ' + e.message.slice(0, 200) }).catch(() => {});
+    app.querySelectorAll('.actions button').forEach(b => { b.disabled = false; });
+  }
+}
+async function remakeMinutes(r) {
+  if (state.busy) return;
+  state.busy = true; lockActions();
+  const prog = $('#prog'); prog.hidden = false;
+  const ui = steps(prog, [`Write the minutes with ${writerName()}`]);
+  try {
+    ui.on(0); ui.note(`${writerName()} is writing the minutes…`);
+    const body = await writeMinutes({ title: r.title, date: r.record_date, context: r.notes, transcript: r.transcript });
+    const m = await insertRecord({ kind: 'minutes', title: r.title, record_date: r.record_date, body, source_id: r.id });
+    await updateRecord(r.id, { status: 'minuted' });
+    ui.done(0); state.busy = false;
+    location.hash = '#r-' + m.id;
+  } catch (e) {
+    state.busy = false; ui.fail(e.message);
+    app.querySelectorAll('.actions button').forEach(b => { b.disabled = false; });
+  }
+}
+
+function editDetails(r) {
+  $('#head').innerHTML = `<form id="ef" class="card noprint">
+    <label for="et">Title</label><input id="et" value="${esc(r.title)}" required>
+    <div class="row2"><div><label for="ed">Date</label><input id="ed" type="date" value="${esc(r.record_date || '')}"></div>
+    <div><label for="ek">Type</label><select id="ek" ${r.kind === 'voice' || r.kind === 'minutes' ? 'disabled' : ''}>${Object.entries(KINDS).map(([k, l]) => `<option value="${k}" ${k === r.kind ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
+    <label for="en">${r.kind === 'voice' ? 'Context for the AI' : 'Notes'}</label><textarea id="en">${esc(r.notes || '')}</textarea>
+    <div class="formactions"><button class="primary">Save</button><button type="button" id="ec">Cancel</button></div></form>`;
+  $('#ec').onclick = () => viewRecord(r.id);
+  $('#ef').onsubmit = async e => {
+    e.preventDefault();
+    try {
+      await updateRecord(r.id, { title: $('#et').value.trim() || r.title, record_date: $('#ed').value || null, notes: $('#en').value.trim() || null, kind: $('#ek').disabled ? r.kind : $('#ek').value });
+      toast('Saved'); viewRecord(r.id);
+    } catch (x) { toast(esc(x.message), true); }
+  };
+}
+function editBody(r) {
+  const art = $('#body');
+  art.outerHTML = `<form id="bf" class="noprint"><label for="bt">Minutes text <small>headings with #, lists with -, bold with **</small></label>
+    <textarea id="bt" class="body">${esc(r.body || '')}</textarea>
+    <div class="formactions"><button class="primary">Save minutes</button><button type="button" id="bc">Cancel</button></div></form>`;
+  $('#bt').focus();
+  $('#bc').onclick = () => viewRecord(r.id);
+  $('#bf').onsubmit = async e => {
+    e.preventDefault();
+    try { await updateRecord(r.id, { body: $('#bt').value }); toast('Minutes saved'); viewRecord(r.id); }
+    catch (x) { toast(esc(x.message), true); }
+  };
+}
+function downloadDoc(r) {
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(r.title)}</title><style>body{font-family:Calibri,Arial,sans-serif;font-size:11pt;line-height:1.4}h2{font-size:18pt;margin:0 0 8pt}h3{font-size:13pt;margin:14pt 0 4pt}h4{font-size:11pt}table{border-collapse:collapse;width:100%}td,th{border:1px solid #888;padding:4pt 6pt;text-align:left;vertical-align:top}th{background:#eef2ff}</style></head><body>${md(r.body || '')}</body></html>`;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['﻿', html], { type: 'application/msword' }));
+  a.download = fileSafe(r.title) + '.doc';
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+
+/* ---------- views: settings ---------- */
+function viewSettings() {
+  const s = state.settings;
+  app.innerHTML = `<section class="band">
+    <h1>Settings</h1>
+    <p class="lede">These settings are shared: every member sees and uses the same ones.</p>
+    <form id="sf">
+    <div class="card"><h2>Group</h2>
+      <label for="gn">Group name <small>shown at the top and in the minutes</small></label><input id="gn" value="${esc(s.group_name || '')}" placeholder="e.g. Makgoba Economic Development"></div>
+
+    <div class="card"><h2>Transcription: Gemini</h2>
+      <p class="hint">Get a free key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. On the free tier Google may use what you send to improve its products; turn on billing in AI Studio to keep meetings private.</p>
+      <label for="gk">Gemini API key</label><div class="inline"><input id="gk" type="password" autocomplete="off" value="${esc(s.gemini_key || '')}" placeholder="AIza…"><button type="button" id="gcheck">Check</button></div>
+      <label for="gm">Gemini model</label><input id="gm" list="gml" value="${esc(s.gemini_model || '')}" placeholder="${DEFAULT_GEMINI}"><datalist id="gml"></datalist>
+      <p class="hint" id="gres"></p></div>
+
+    <div class="card"><h2>Minutes writer: Claude</h2>
+      <p class="hint">Optional. Create a key at <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a>. It’s billed separately from a Claude subscription. Leave it empty and Gemini writes the minutes instead.</p>
+      <label for="ak">Anthropic API key</label><div class="inline"><input id="ak" type="password" autocomplete="off" value="${esc(s.anthropic_key || '')}" placeholder="sk-ant-…"><button type="button" id="acheck">Check</button></div>
+      <label for="am">Claude model</label><input id="am" list="aml" value="${esc(s.claude_model || '')}" placeholder="${DEFAULT_CLAUDE}"><datalist id="aml"></datalist>
+      <p class="hint" id="ares"></p></div>
+
+    <div class="card"><h2>How minutes are written</h2>
+      <label for="ml">Language of the minutes</label><input id="ml" value="${esc(s.minutes_language || '')}" placeholder="English">
+      <label for="ms">House style <small>optional</small></label><textarea id="ms" placeholder="e.g. Use our resolution numbering MED-2026-01. Always list the quorum. Amounts in Rand.">${esc(s.minutes_style || '')}</textarea></div>
+
+    <div class="formactions"><button class="primary" id="ssave">Save settings</button></div>
+    </form>
+
+    <div class="card"><h2>Invite members</h2>
+      <p class="hint">1. In Supabase, open Authentication → Users → Add user, and create a login for each member.<br>2. Send them this link. It connects their phone to this minute book; then they sign in with their own email and password.</p>
+      <div class="inline" style="margin-top:10px"><input id="il" readonly value="${esc(inviteLink())}" aria-label="Invite link"><button type="button" id="icopy">Copy</button></div></div>
+
+    <div class="card"><h2>Your account</h2>
+      <p class="hint">Signed in as <b>${esc(state.user.email)}</b></p>
+      <label for="np">New password</label><div class="inline"><input id="np" type="password" minlength="8" autocomplete="new-password" placeholder="At least 8 characters"><button type="button" id="npsave">Change</button></div>
+      <div class="formactions"><button type="button" id="so">Sign out</button></div></div>
+  </section>`;
+
+  $('#sf').onsubmit = async e => {
+    e.preventDefault();
+    const b = $('#ssave'); b.disabled = true;
+    try {
+      await saveSettings({ group_name: $('#gn').value.trim(), gemini_key: $('#gk').value.trim(), gemini_model: $('#gm').value.trim(), anthropic_key: $('#ak').value.trim(), claude_model: $('#am').value.trim(), minutes_language: $('#ml').value.trim(), minutes_style: $('#ms').value.trim() });
+      header(); toast('Settings saved');
+    } catch (x) { toast(esc(x.message), true); }
+    b.disabled = false;
+  };
+  $('#gcheck').onclick = async () => {
+    const out = $('#gres'), key = $('#gk').value.trim();
+    if (!key) { out.textContent = 'Paste a key first.'; return; }
+    out.textContent = 'Checking…';
+    try {
+      const res = await fetch(`${G}/v1beta/models?pageSize=1000`, { headers: { 'x-goog-api-key': key } });
+      if (!res.ok) throw new Error(await gErr(res));
+      const names = ((await res.json()).models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name.replace(/^models\//, ''));
+      $('#gml').innerHTML = names.map(n => `<option value="${esc(n)}">`).join('');
+      const flash = names.filter(n => /^gemini-\d+(\.\d+)*-flash$/.test(n)).sort((a, b) => cmpVer(a.split('-')[1], b.split('-')[1]));
+      const best = flash[0] || names.find(n => /flash/.test(n) && !/(lite|tts|live|image|audio|embedding)/.test(n)) || DEFAULT_GEMINI;
+      const typed = $('#gm').value.trim();
+      if (!typed || (!names.includes(typed) && !/-latest$/.test(typed))) $('#gm').value = best;
+      out.innerHTML = `<span class="ok">✓ Key works.</span> Using <b>${esc($('#gm').value)}</b>. Press Save settings.`;
+    } catch (x) { out.innerHTML = `<span class="warn">${esc(x.message)}</span>`; }
+  };
+  $('#acheck').onclick = async () => {
+    const out = $('#ares'), key = $('#ak').value.trim();
+    if (!key) { out.textContent = 'Paste a key first.'; return; }
+    out.textContent = 'Checking…';
+    try {
+      const res = await fetch('https://api.anthropic.com/v1/models?limit=100', { headers: aHeaders(key) });
+      if (!res.ok) throw new Error(await aErr(res));
+      const ids = ((await res.json()).data || []).map(m => m.id);
+      $('#aml').innerHTML = ids.map(n => `<option value="${esc(n)}">`).join('');
+      const best = ids.find(n => /sonnet/.test(n)) || ids[0] || DEFAULT_CLAUDE;
+      if (!$('#am').value.trim() || !ids.includes($('#am').value.trim())) $('#am').value = best;
+      out.innerHTML = `<span class="ok">✓ Key works.</span> Using <b>${esc($('#am').value)}</b>. Press Save settings.`;
+    } catch (x) { out.innerHTML = `<span class="warn">${esc(x.message)}</span>`; }
+  };
+  $('#icopy').onclick = () => navigator.clipboard.writeText($('#il').value).then(() => toast('Invite link copied'), () => { $('#il').select(); toast('Select the link and copy it', true); });
+  $('#npsave').onclick = async () => {
+    const p = $('#np').value;
+    if (p.length < 8) return toast('Use at least 8 characters', true);
+    const { error } = await state.sb.auth.updateUser({ password: p });
+    toast(error ? esc(error.message) : 'Password changed', !!error);
+    if (!error) $('#np').value = '';
+  };
+  $('#so').onclick = signOut;
+}
+
+/* exposed for testing only */
+window.__mb = { md, audioMime, cmpVer, minutesPrompt, transcriptPrompt, state };
+boot();
+})();
+</script>
+</body>
+</html>
